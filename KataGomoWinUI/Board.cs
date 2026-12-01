@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace KataGomoWinUI;
 
 public enum RuleKind { Freestyle = 0, Standard = 1, Renju = 2 }
@@ -65,7 +67,7 @@ public class Board
         return false;
     }
 
-    /// <summary>简化的禁手判断（有禁手规则下的黑方）：长连 / 双四 / 双三。只做形状计数，不做完整连珠规则。</summary>
+    /// <summary>简化的禁手判断（有禁手规则下的黑方）：长连 / 双四 / 双三。</summary>
     public bool IsForbidden(int x, int y)
     {
         foreach (var d in Dirs)
