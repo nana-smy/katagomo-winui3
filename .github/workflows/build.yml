@@ -5,9 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -24,7 +28,8 @@ jobs:
           exit 0
 
       - name: Pack
-        shell: pwsh
+        if: always()
+        shell: pwwsh
         run: |
           if (Test-Path out) {
             Compress-Archive -Path out/* -DestinationPath KataGomoWinUI-x64.zip -Force
@@ -32,6 +37,7 @@ jobs:
           }
 
       - name: Upload artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: KataGomoWinUI-x64
@@ -40,13 +46,26 @@ jobs:
             build.log
           if-no-files-found: warn
 
-      - name: Publish to release (public download link)
+      - name: Push build log to ci-log branch
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          if (-not (Test-Path build.log)) { "no build.log" | Out-File build.log }
+          Copy-Item build.log ci_build.log -Force
+          "run=$env:GITHUB_RUN_NUMBER commit=$env:GITHUB_SHA" | Out-File -Append ci_build.log
+          git add -f ci_build.log
+          git commit -m "ci log run $env:GITHUB_RUN_NUMBER"
+          git push origin HEAD:refs/heads/ci-log --force
+
+      - name: Publish to release
+        if: always()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-latest
           name: latest build
-          body: |
-            automated build, see build.log if zip is missing
+          body: automated build, see build.log
           files: |
             KataGomoWinUI-x64.zip
             build.log
