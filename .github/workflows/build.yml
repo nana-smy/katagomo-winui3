@@ -59,13 +59,13 @@ jobs:
           git commit -m "ci log run $env:GITHUB_RUN_NUMBER"
           git push origin HEAD:refs/heads/ci-log --force
 
-      - name: Publish to release
+      - name: Publish to release (unique tag per run)
         if: always()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-latest
-          name: latest build
-          body: automated build, see build.log
+          tag_name: build-${{ github.run_number }}
+          name: build ${{ github.run_number }}
+          body: automated build; build.log tells what happened
           files: |
             KataGomoWinUI-x64.zip
             build.log
