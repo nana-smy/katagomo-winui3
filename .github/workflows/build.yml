@@ -1,0 +1,53 @@
+name: build-winui3
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish (log to build.log)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          dotnet publish KataGomoWinUI/KataGomoWinUI.csproj -c Release -r win-x64 -o out *>&1 | Tee-Object -FilePath build.log
+          "exitcode=$LASTEXITCODE" | Out-File -Append build.log
+          exit 0
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          if (Test-Path out) {
+            Compress-Archive -Path out/* -DestinationPath KataGomoWinUI-x64.zip -Force
+            Get-ChildItem out | Select-Object Name,Length | Out-File -Append build.log
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KataGomoWinUI-x64
+          path: |
+            KataGomoWinUI-x64.zip
+            build.log
+          if-no-files-found: warn
+
+      - name: Publish to release (public download link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-latest
+          name: latest build
+          body: |
+            automated build, see build.log if zip is missing
+          files: |
+            KataGomoWinUI-x64.zip
+            build.log
+          fail_on_unmatched_files: false

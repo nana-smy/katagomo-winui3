@@ -1,0 +1,41 @@
+<Window
+    x:Class="KataGomoWinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:KataGomoWinUI"
+    Title="KataGomo Studio · WinUI3">
+
+  <Grid x:Name="Root" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,330"
+        Background="#0D0E11">
+    <CommandBar Grid.Row="0" Grid.ColumnSpan="2" DefaultLabelPosition="Right"
+                Background="#15171D" IsOpen="False">
+      <AppBarButton Icon="Add" Label="新局" Click="NewGame_Click"/>
+      <AppBarButton Icon="Undo" Label="悔棋" Click="Undo_Click"/>
+      <AppBarSeparator/>
+      <AppBarButton Icon="Play" Label="让 AI 走" Click="Ai_Click"/>
+      <AppBarSeparator/>
+      <AppBarButton Icon="Cancel" Label="认输" Click="Resign_Click"/>
+    </CommandBar>
+
+    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="StatusText"
+               Margin="18,10,18,4" FontSize="14" Foreground="#C8CEDA"/>
+
+    <Canvas Grid.Row="2" Grid.Column="0" x:Name="BoardHost" Background="#101218"
+            PointerPressed="Board_PointerPressed" SizeChanged="BoardHost_SizeChanged"/>
+
+    <Grid Grid.Row="2" Grid.Column="1" Background="#15171D">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="16" Spacing="8">
+          <TextBlock Text="对局" FontSize="12" Foreground="#6E7787"/>
+          <TextBlock x:Name="TurnText" FontSize="17" Foreground="#E9ECF3"/>
+          <TextBlock x:Name="ClockText" FontSize="13" Foreground="#8D96A7"/>
+          <TextBlock Text="引擎" FontSize="12" Foreground="#6E7787" Margin="0,10,0,0"/>
+          <TextBlock x:Name="EngineText" TextWrapping="Wrap" FontSize="13" Foreground="#B9C2D0"/>
+          <TextBlock Text="手数" FontSize="12" Foreground="#6E7787" Margin="0,10,0,0"/>
+          <ListView x:Name="MoveList" Height="260" SelectionMode="None"
+                    Background="#1A1D24" CornerRadius="8"/>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</Window>
