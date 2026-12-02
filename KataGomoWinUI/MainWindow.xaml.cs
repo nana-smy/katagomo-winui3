@@ -276,8 +276,8 @@ public sealed partial class MainWindow : Window
             var err = _game.Apply(x, y);
             if (err != null) return;
             _game.Moves[^1].Ms = ms;
-            var mv = Regex.Match(_engine.LastGenInfo, @"\bvisits\s+(\d+)");
-            string vis = mv.Success ? int.Parse(mv.Groups[1].Value).ToString("N0") : "?";
+            var vm = Regex.Match(_engine.LastGenInfo, @"\bvisits\s+(\d+)");
+            string vis = mv.Success ? int.Parse(vm.Groups[1].Value).ToString("N0") : "?";
             App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
             _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒 · {vis} 节点";
             DispatcherQueue.TryEnqueue(UpdateStatus);
