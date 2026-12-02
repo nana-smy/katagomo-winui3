@@ -299,6 +299,7 @@ public class GtpEngine
         {
             await proc.StandardInput.WriteLineAsync(cmd);
             await proc.StandardInput.FlushAsync();
+            var t0 = DateTime.UtcNow;
             if (cmd.StartsWith("kata-analyze")) return "";   // 分析命令不等回复，靠 info 行驱动
 
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
@@ -312,8 +313,10 @@ public class GtpEngine
                     if (cmd.StartsWith("genmove") && t.StartsWith("info")) LastGenInfo = t;
                     if (t.StartsWith("=")) return t.TrimStart('=', ' ').Trim();
                     if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
+                    if (t == "") continue;
                 }
                 if (proc.HasExited) return "? engine exited";
+                if ((DateTime.UtcNow - t0).TotalSeconds > 3) App.Log($"slow cmd '{cmd}' {(DateTime.UtcNow - t0).TotalSeconds:0.0}s");
                 int remain = (int)Math.Min(300, (deadline - DateTime.UtcNow).TotalMilliseconds);
                 if (remain <= 0) break;
                 try { await _lineSignal.WaitAsync(remain); } catch { await Task.Delay(remain); }
@@ -347,13 +350,13 @@ public class GtpEngine
         }
         if (common < 0)
         {
-            await CmdAsync("clear_board");
-            if (size != 15 && size != 20) await CmdAsync($"boardsize {size}");
-            await CmdAsync("komi 0");
+            await CmdAsync("clear_board", 20_000);
+            if (size != 15 && size != 20) await CmdAsync($"boardsize {size}", 20_000);
+            await CmdAsync("komi 0", 20_000);
             common = 0;
         }
         for (int i = common; i < tags.Count; i++)
-            await CmdAsync($"play {(i % 2 == 0 ? "b" : "w")} {tags[i]}");
+            await CmdAsync($"play {(i % 2 == 0 ? "b" : "w")} {tags[i]}", 20_000);
         _posTags = tags;
         _posSize = size;
     }

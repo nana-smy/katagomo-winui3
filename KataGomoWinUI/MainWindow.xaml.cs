@@ -118,8 +118,10 @@ public sealed partial class MainWindow : Window
         {
             App.Log("window loaded, board card " + BoardCard.ActualWidth + "x" + BoardCard.ActualHeight);
             DispatcherQueue.TryEnqueue(() => Redraw());
-            RefreshAll();
+            RefreshAll(false);
             await StartEngineAsync();
+            if (_game.Human != 1 && !_game.Over) await AiMoveAsync();
+            if (_anaOn) _ = RunAnalysisAsync();
         };
         Closed += (_, _) => { SaveSettings(); _engine.Stop(); };
     }
@@ -181,7 +183,8 @@ public sealed partial class MainWindow : Window
         };
         if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
 
-        await SetAnalysisAsync(false);
+        await _engine.StopAnalysisAsync();
+        _anaPosKey = "";
         _game.Reset((int)((ComboBoxItem)sizeBox.SelectedItem).Tag, (RuleKind)(int)((ComboBoxItem)ruleBox.SelectedItem).Tag,
             (int)((ComboBoxItem)sideBox.SelectedItem).Tag, _settings.PerMoveMs, _settings.TotalMs);
         _game.BlackLeft = _game.WhiteLeft = _settings.TotalMs;
@@ -263,6 +266,7 @@ public sealed partial class MainWindow : Window
     {
         if (_busy || _game.Over) return;
         _busy = true;
+        var swAll = Stopwatch.StartNew();
         UpdateStatus();
         try
         {
@@ -294,7 +298,7 @@ public sealed partial class MainWindow : Window
             }
             if (_game.Moves.Count != countAtStart) return;
             long ms = sw.ElapsedMilliseconds;
-            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count}");
+            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count} total={swAll.ElapsedMilliseconds}ms");
             var err = _game.Apply(x, y);
             if (err != null) return;
             _game.Moves[^1].Ms = ms;
@@ -859,7 +863,7 @@ public sealed partial class MainWindow : Window
             _forbidden = _game.ViewBoard().ForbiddenPoints(60);
     }
 
-    private void RefreshAll()
+    private void RefreshAll(bool withAnalysis = true)
     {
         RefreshForbidden();
         _syncing = true;
@@ -874,7 +878,7 @@ public sealed partial class MainWindow : Window
         UpdateStatus();
         RefreshBookText();
         Redraw();
-        if (_anaOn) _ = RunAnalysisAsync();
+        if (withAnalysis && _anaOn) _ = RunAnalysisAsync();
     }
 
     private void UpdateStatus()
