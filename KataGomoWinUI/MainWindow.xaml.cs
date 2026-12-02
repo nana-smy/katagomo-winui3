@@ -266,9 +266,10 @@ public sealed partial class MainWindow : Window
 
     private async Task AiMoveAsync()
     {
-        if (_busy || _game.Over) return;
+        if (_busy || _game.Over) { App.Log($"[aimove] skipped busy={_busy} over={_game.Over}"); Flash("上一步还没走完"); return; }
         _busy = true;
         var swAll = Stopwatch.StartNew();
+        App.Log("[aimove] begin");
         UpdateStatus();
         try
         {
@@ -282,9 +283,11 @@ public sealed partial class MainWindow : Window
             var tPos = Stopwatch.StartNew();
             await _engine.PositionIncrementalAsync(_game.Size, _game.Moves);
             long posMs = tPos.ElapsedMilliseconds;
+            App.Log($"[aimove] positioned {posMs}ms");
             int side = _game.Side;
             var sw = Stopwatch.StartNew();
             var rep = await _engine.GenMoveAsync(side, _settings.PerMoveMs / 1000.0);
+            App.Log($"[aimove] genmove returned {sw.ElapsedMilliseconds}ms '{rep}'");
             if (rep.StartsWith("?")) { Flash("引擎没有应答：" + rep); return; }
             var pt = GtpEngine.ParseGtpPoint(rep, _game.Size);
             if (pt == null) { Flash("引擎返回 " + rep); return; }
@@ -303,7 +306,7 @@ public sealed partial class MainWindow : Window
             }
             if (_game.Moves.Count != countAtStart) return;
             long ms = sw.ElapsedMilliseconds;
-            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count} total={swAll.ElapsedMilliseconds}ms");
+            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count} total={swAll.ElapsedMilliseconds}ms v42b");
             var err = _game.Apply(x, y);
             if (err != null) return;
             _game.Moves[^1].Ms = ms;
@@ -319,7 +322,9 @@ public sealed partial class MainWindow : Window
                 if (_game.WhiteLeft <= 0) _game.Result = "B-timeout";
             }
             RecordBookResult();
-            RefreshAll();
+            var swRef = Stopwatch.StartNew();
+            RefreshAll(false);
+            App.Log($"[aimove] refresh {swRef.ElapsedMilliseconds}ms");
             if (!_game.Over && _game.Human == 0)
             {
                 await Task.Delay(500);
@@ -332,7 +337,11 @@ public sealed partial class MainWindow : Window
         if (_anaOn && !_game.Over) _ = RunAnalysisAsync();
     }
 
-    private void Ai_Click(object sender, RoutedEventArgs e) => _ = AiMoveAsync();
+    private void Ai_Click(object sender, RoutedEventArgs e)
+    {
+        App.Log($"[click] ai busy={_busy} over={_game.Over}");
+        _ = AiMoveAsync();
+    }
 
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
@@ -511,7 +520,7 @@ public sealed partial class MainWindow : Window
     {
         if (!_anaOn) return;
         long now = DateTime.UtcNow.Ticks;
-        if (now - _lastAnaUi < TimeSpan.FromMilliseconds(400).Ticks) return;
+        if (now - _lastAnaUi < TimeSpan.FromMilliseconds(900).Ticks) return;
         _lastAnaUi = now;
         var a = _engine.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
@@ -987,7 +996,9 @@ public sealed partial class MainWindow : Window
         }
 
         double cell = 0, ox = 0, oy = 0; var boardRef = board; var oRef = o;
+        var swR = Stopwatch.StartNew();
         byte[] buf = await Task.Run(() => BoardRenderer.RenderPixels(boardRef, pw, ph, oRef, out cell, out ox, out oy));
+        if (swR.ElapsedMilliseconds > 250) App.Log($"[render] pixels {pw}px {swR.ElapsedMilliseconds}ms");
         _cell = cell / scale; _ox = ox / scale; _oy = oy / scale;
 
         try
