@@ -109,7 +109,8 @@ public static class BoardRenderer
                 string col = GtpEngine.Letters[cx].ToString();
                 DrawText(buf, W, H, px, (int)(oy - cell * 0.85), col, s, tc);
                 DrawText(buf, W, H, px, (int)(oy + side + cell * 0.85), col, s, tc);
-                string row = (n - cy).ToString();
+                var (_, ry) = FromDisplay(0, i, n, o.Rot, o.Flip);
+                string row = (n - ry).ToString();
                 DrawText(buf, W, H, (int)(ox - cell * 0.85), py, row, s, tc);
                 DrawText(buf, W, H, (int)(ox + side + cell * 0.85), py, row, s, tc);
             }

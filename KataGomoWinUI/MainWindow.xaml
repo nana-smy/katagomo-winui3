@@ -20,9 +20,12 @@
       </Grid.ColumnDefinitions>
 
       <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <Border Width="26" Height="26" CornerRadius="7" Background="{ThemeResource AccentFillColorDefaultBrush}">
-          <FontIcon Glyph="&#xE9A2;" FontSize="13" Foreground="White" />
-        </Border>
+        <Grid Width="28" Height="28">
+          <Ellipse Width="19" Height="19" Fill="#1E1E1E" Stroke="#3A3A3A" StrokeThickness="0.5"
+                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,1,0,0" />
+          <Ellipse Width="19" Height="19" Fill="#FAFAFA" Stroke="#B8B8B8" StrokeThickness="0.8"
+                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,1" />
+        </Grid>
         <TextBlock Text="KataGomo Studio" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
       </StackPanel>
 
