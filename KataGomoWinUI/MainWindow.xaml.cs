@@ -16,6 +16,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Graphics.Imaging;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Security.Cryptography;
+using System.Runtime.InteropServices.WindowsRuntime;
 
 namespace KataGomoWinUI;
 
