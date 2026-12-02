@@ -131,33 +131,6 @@ public sealed partial class MainWindow : Window
         EngineText.Text = _engine.Note;
     }
 
-    // ---------- 菜单弹出面板（仿弈心的设置对话框） ----------
-
-    private void AnaMenuToggle_Click(object sender, RoutedEventArgs e)
-    {
-        if (_syncing) return;
-        _ = SetAnalysisAsync(!(_anaOn));
-    }
-    private void OpenGamePanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(GamePanel, "对局");
-    private void OpenSolvePanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(SolvePanel, "本地算杀");
-    private void OpenLibPanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(LibPanel, "开局库 / 棋谱库 / 局面");
-    private void OpenSettingsPanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(SettingsPanel, "设置");
-
-    private static readonly Dictionary<FrameworkElement, Panel> _panelHome = new();
-    private async Task ShowPanelAsync(FrameworkElement panel, string title)
-    {
-        if (panel.Parent is Panel p && p != HiddenHost) return;
-        if (_panelHome.ContainsKey(panel)) return;
-        var dlg = new ContentDialog
-        {
-            Title = title, Content = new ScrollViewer { Content = panel, MaxHeight = 560 },
-            CloseButtonText = "关闭", DefaultButton = ContentDialogButton.Close, XamlRoot = Root.XamlRoot,
-        };
-        HiddenHost.Children.Remove(panel);
-        dlg.Closed += (_, _) => { HiddenHost.Children.Add(panel); _panelHome.Remove(panel); };
-        await dlg.ShowAsync();
-    }
-
     // ---------- 新局 ----------
 
     private void NewGame_Click(object sender, RoutedEventArgs e) => _ = ShowNewGameDialogAsync();
