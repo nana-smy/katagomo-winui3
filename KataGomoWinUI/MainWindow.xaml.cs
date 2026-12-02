@@ -1,293 +1,1000 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.Graphics.Imaging;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Security.Cryptography;
 
 namespace KataGomoWinUI;
 
+// ---------- 持久化 ----------
+
+public class Settings
+{
+    public int Rot { get; set; }
+    public bool Flip { get; set; }
+    public bool ShowCoord { get; set; } = true;
+    public bool ShowNum { get; set; } = true;
+    public bool ShowForb { get; set; } = true;
+    public bool Dark { get; set; }
+    public int PerMoveMs { get; set; } = 3000;
+    public int TotalMs { get; set; }
+    public int Human { get; set; } = 1;
+    public EngineCfg Engine { get; set; } = new();
+}
+
+public class BookEntry { public int X, Y, Wins, Loss; }
+public class RecordRec
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public long Saved { get; set; }
+    public int Size { get; set; }
+    public int Rule { get; set; }
+    public int Human { get; set; }
+    public string Result { get; set; } = "";
+    public List<MoveRec> Moves { get; set; } = new();
+}
+
+public class HashRec
+{
+    public int Size { get; set; }
+    public int Rule { get; set; }
+    public List<MoveRec> Moves { get; set; } = new();
+    public string Result { get; set; } = "";
+    public string Hash { get; set; } = "";
+}
+
 public sealed partial class MainWindow : Window
 {
-    private const string Letters = "ABCDEFGHJKLMNOPQRST";
-
     private readonly GtpEngine _engine = new();
+    private readonly Game _game = new();
     private readonly ObservableCollection<string> _moveItems = new();
+    private readonly ObservableCollection<string> _candItems = new();
+    private readonly ObservableCollection<string> _solveItems = new();
+    private readonly ObservableCollection<string> _recordItems = new();
+    private readonly HashSet<(int, int)> _blocked = new();
+    private List<(int, int)> _forbidden = new();
+    private List<SolverStep> _solveLines = new();
+    private (int x, int y)? _balancePt;
 
-    private Board _board = new(15);
-    private RuleKind _rule = RuleKind.Freestyle;
-    private int _human = 1;
-    private int _perMoveMs = 3000;
-    private bool _busy;
-    private bool _over;
-    private string _result = "";
+    private Settings _settings = LoadSettings();
+    private Dictionary<string, List<BookEntry>> _book = LoadBook();
+    private List<RecordRec> _records = LoadRecords();
 
+    private bool _busy, _anaOn, _anaRunning, _syncing, _rendering, _renderDirty;
+    private int _renderVersion;
+    private long _lastAnaUi;
+    private int _mode;                       // 0 落子 1 摆黑 2 摆白 3 清除 4 屏蔽
+    private (int x, int y)? _hover;
     private double _cell, _ox, _oy;
+    private static string DataDir => AppContext.BaseDirectory;
 
     public MainWindow()
     {
         InitializeComponent();
         MoveList.ItemsSource = _moveItems;
+        CandList.ItemsSource = _candItems;
+        SolveList.ItemsSource = _solveItems;
+        RecordList.ItemsSource = _recordItems;
 
-        _engine.NoteChanged += n => DispatcherQueue.TryEnqueue(() =>
-        {
-            EngineText.Text = n;
-            EngineDot.Fill = n.StartsWith("引擎就绪")
-                ? (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"]
-                : (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
-        });
+        _game.PerMoveMs = _settings.PerMoveMs;
+        _game.TotalMs = _settings.TotalMs;
+        _game.Human = _settings.Human;
+        _engine.Cfg = _settings.Engine;
+        ThreadsBox.Value = _engine.Cfg.Threads;
+        CachePowBox.Value = _engine.Cfg.CachePow;
+        BatchBox.Value = _engine.Cfg.Batch;
+        MaxVisitsBox.Value = _engine.Cfg.MaxVisits;
+        StyleBox.SelectedIndex = _engine.Cfg.Style switch { "solid" => 0, "sharp" => 2, _ => 1 };
+        PerMoveBox.SelectedIndex = _settings.PerMoveMs switch { 1000 => 0, 5000 => 2, 10000 => 3, 20000 => 4, _ => 1 };
+        TotalBox.SelectedIndex = _settings.TotalMs switch { 600_000 => 1, 1_200_000 => 2, 1_800_000 => 3, _ => 0 };
+        ShowCoordSw.IsOn = _settings.ShowCoord;
+        ShowNumSw.IsOn = _settings.ShowNum;
+        ShowForbSw.IsOn = _settings.ShowForb;
+        ThemeSw.IsOn = _settings.Dark;
+        FlipBtn.IsChecked = _settings.Flip;
+        Root.RequestedTheme = _settings.Dark ? ElementTheme.Dark : ElementTheme.Light;
+
+        _engine.NoteChanged += n => DispatcherQueue.TryEnqueue(() => { EngineText.Text = n; });
+        _engine.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
 
         Root.Loaded += async (_, _) =>
         {
-            Redraw();
-            UpdateStatus();
+            App.Log("window loaded, board image " + BoardImage.ActualWidth + "x" + BoardImage.ActualHeight);
+            RefreshAll();
             await StartEngineAsync();
-            UpdateStatus();
         };
-
-        Closed += (_, _) => _engine.Stop();
+        Closed += (_, _) => { SaveSettings(); _engine.Stop(); };
     }
+
+    // ---------- 引擎 ----------
 
     private async Task StartEngineAsync()
     {
-        await _engine.StartAsync(_board.Size, _rule);
-        await _engine.NewGameAsync(_board.Size, _rule);
+        await _engine.StartAsync(_game.Size, _game.Rule);
+        EngineText.Text = _engine.Note;
     }
+
+    // ---------- 新局 ----------
 
     private void NewGame_Click(object sender, RoutedEventArgs e) => _ = ShowNewGameDialogAsync();
 
     private async Task ShowNewGameDialogAsync()
     {
+        if (_busy) return;
         var sizeBox = new ComboBox { MinWidth = 220, Header = "棋盘" };
-        for (int n = 10; n <= 22; n++)
-            sizeBox.Items.Add(new ComboBoxItem { Content = $"{n} 路", Tag = n });
-        sizeBox.SelectedIndex = _board.Size - 10;
+        for (int n = 10; n <= 22; n++) sizeBox.Items.Add(new ComboBoxItem { Content = $"{n} 路", Tag = n });
+        sizeBox.SelectedIndex = _game.Size - 10;
 
         var ruleBox = new ComboBox { MinWidth = 220, Header = "规则" };
         ruleBox.Items.Add(new ComboBoxItem { Content = "无禁手", Tag = 0 });
         ruleBox.Items.Add(new ComboBoxItem { Content = "六不胜", Tag = 1 });
-        ruleBox.Items.Add(new ComboBoxItem { Content = "有禁手", Tag = 2 });
-        ruleBox.SelectedIndex = (int)_rule;
+        ruleBox.Items.Add(new ComboBoxItem { Content = "有禁手（连珠）", Tag = 2 });
+        ruleBox.SelectedIndex = (int)_game.Rule;
 
         var sideBox = new ComboBox { MinWidth = 220, Header = "你执" };
         sideBox.Items.Add(new ComboBoxItem { Content = "黑（先行）", Tag = 1 });
         sideBox.Items.Add(new ComboBoxItem { Content = "白（后行）", Tag = 2 });
         sideBox.Items.Add(new ComboBoxItem { Content = "双 AI 对下", Tag = 0 });
-        sideBox.SelectedIndex = _human == 1 ? 0 : _human == 2 ? 1 : 2;
+        sideBox.SelectedIndex = _game.Human == 1 ? 0 : _game.Human == 2 ? 1 : 2;
 
-        var timeBox = new ComboBox { MinWidth = 220, Header = "每步限时" };
-        foreach (var ms in new[] { 1000, 3000, 5000, 10000 })
-            timeBox.Items.Add(new ComboBoxItem { Content = $"{ms / 1000} 秒", Tag = ms });
-        timeBox.SelectedIndex = _perMoveMs switch { 1000 => 0, 5000 => 2, 10000 => 3, _ => 1 };
-
-        var panel = new StackPanel
-        {
-            Spacing = 14,
-            MinWidth = 320,
-            Children = { sizeBox, ruleBox, sideBox, timeBox },
-        };
-
+        var panel = new StackPanel { Spacing = 14, MinWidth = 320, Children = { sizeBox, ruleBox, sideBox } };
         var dlg = new ContentDialog
         {
-            Title = "新局",
-            PrimaryButtonText = "开始",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Primary,
-            Content = panel,
-            XamlRoot = Root.XamlRoot,
+            Title = "新局", PrimaryButtonText = "开始", CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary, Content = panel, XamlRoot = Root.XamlRoot,
         };
-
         if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
 
-        _board = new Board((int)((ComboBoxItem)sizeBox.SelectedItem).Tag);
-        _rule = (RuleKind)(int)((ComboBoxItem)ruleBox.SelectedItem).Tag;
-        _human = (int)((ComboBoxItem)sideBox.SelectedItem).Tag;
-        _perMoveMs = (int)((ComboBoxItem)timeBox.SelectedItem).Tag;
-
-        _moveItems.Clear();
-        _over = false;
-        _result = "";
-
+        await SetAnalysisAsync(false);
+        _game.Reset((int)((ComboBoxItem)sizeBox.SelectedItem).Tag, (RuleKind)(int)((ComboBoxItem)ruleBox.SelectedItem).Tag,
+            (int)((ComboBoxItem)sideBox.SelectedItem).Tag, _settings.PerMoveMs, _settings.TotalMs);
+        _game.BlackLeft = _game.WhiteLeft = _settings.TotalMs;
+        _blocked.Clear(); _solveLines.Clear(); _balancePt = null; _solveItems.Clear();
+        SolveText.Text = "尚未搜索";
+        _mode = 0; ModeButtons.SelectedIndex = 0;
+        _engine.Stop();
+        RefreshAll();
         await StartEngineAsync();
-        Redraw();
-        UpdateStatus();
-
-        if (_human != 1) await AiMoveAsync();
+        if (_game.Human != 1) await AiMoveAsync();
     }
 
-    private void Undo_Click(object sender, RoutedEventArgs e)
-    {
-        if (_busy || _board.History.Count == 0) return;
-        _board.Undo();
-        _ = _engine.CmdAsync("undo");
-        while (_board.History.Count > 0 && _human != 0 && _board.History[^1].Side != _human)
-        {
-            _board.Undo();
-            _ = _engine.CmdAsync("undo");
-        }
-        _over = false;
-        _result = "";
-        RebuildMoveList();
-        Redraw();
-        UpdateStatus();
-    }
+    // ---------- 落子 / AI ----------
 
-    private void Resign_Click(object sender, RoutedEventArgs e)
+    private (int x, int y)? PointFromScreen(double sx, double sy)
     {
-        if (_over) return;
-        _over = true;
-        _result = "你认输了";
-        UpdateStatus();
-    }
-
-    private async void Ai_Click(object sender, RoutedEventArgs e)
-    {
-        if (_busy || _over) return;
-        await AiMoveAsync();
+        if (_cell <= 0) return null;
+        int dx = (int)Math.Round((sx - _ox) / _cell), dy = (int)Math.Round((sy - _oy) / _cell);
+        int n = _game.Size;
+        if (dx < 0 || dy < 0 || dx >= n || dy >= n) return null;
+        var (x, y) = BoardRenderer.FromDisplay(dx, dy, n, _settings.Rot, _settings.Flip);
+        return (x, y);
     }
 
     private async void Board_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (_busy || _over || _cell <= 0) return;
         var p = e.GetCurrentPoint(BoardImage).Position;
-        int x = (int)Math.Round((p.X - _ox) / _cell);
-        int y = (int)Math.Round((p.Y - _oy) / _cell);
-        if (x < 0 || y < 0 || x >= _board.Size || y >= _board.Size) return;
-        if (_board.Cells[y, x] != 0) return;
+        var pt = PointFromScreen(p.X, p.Y);
+        if (pt == null) return;
+        int x = pt.Value.x, y = pt.Value.y;
+        var board = _game.BuildBoard(_game.Moves.Count);
 
-        int side = NextSide();
-        if (_human != 0 && side != _human) return;
-
-        if (_rule == RuleKind.Renju && side == 1 && _board.IsForbidden(x, y))
+        if (_mode == 4)
         {
-            Flash("禁手点，换个地方");
+            if (!_blocked.Remove((x, y))) _blocked.Add((x, y));
+            Redraw();
+            return;
+        }
+        if (_mode is 1 or 2 or 3)
+        {
+            if (_busy) return;
+            _game.Editing = true;
+            _game.Edit(x, y, _mode == 1 ? 1 : _mode == 2 ? 2 : 0);
+            RefreshAll();
             return;
         }
 
-        _board.Place(x, y, side);
-        AddMoveItem(side, x, y);
-        await _engine.CmdAsync("play " + (side == 1 ? "black " : "white ") + GtpPoint(x, y));
-        if (CheckEnd(x, y, side)) return;
+        if (_busy || _game.Over) return;
+        int side = _game.Side;
+        if (_game.Human != 0 && side != _game.Human) { Flash("还没轮到你"); return; }
+        if (_game.Ply < _game.Moves.Count)
+            _game.Moves.RemoveRange(_game.Ply, _game.Moves.Count - _game.Ply);
+        if (_game.Rule == RuleKind.Renju && side == 1 && board.Forbidden(x, y).forbidden) { Flash("禁手点：" + board.Forbidden(x, y).why); return; }
+        if (board.At(x, y) != 0) return;
 
-        Redraw();
-        UpdateStatus();
-        if (_human != 0) await AiMoveAsync();
+        var err = _game.Apply(x, y);
+        if (err != null) { Flash(err); return; }
+        RecordBookResult();
+        _ = _engine.CmdAsync("play " + (side == 1 ? "black " : "white ") + GtpEngine.GtpPoint(x, y, _game.Size));
+        RefreshAll();
+        if (!_game.Over && _game.Human != 0) await AiMoveAsync();
+    }
+
+    private void Board_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        var p = e.GetCurrentPoint(BoardImage).Position;
+        var pt = PointFromScreen(p.X, p.Y);
+        bool changed = (pt == null) != (_hover == null) || (pt != null && _hover != null && pt.Value != _hover.Value);
+        _hover = pt;
+        if (changed) Redraw();
+    }
+
+    private void Board_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (_hover != null) { _hover = null; Redraw(); }
     }
 
     private async Task AiMoveAsync()
     {
-        if (_busy || _over) return;
+        if (_busy || _game.Over) return;
         _busy = true;
         UpdateStatus();
         try
         {
-            await _engine.CmdAsync($"time_settings 0 {Math.Max(1, _perMoveMs / 1000)} 0");
-            int side = NextSide();
-            var rep = await _engine.CmdAsync("genmove " + (side == 1 ? "b" : "w"), _perMoveMs * 4 + 120_000);
+            await SetAnalysisAsync(false);
+            await _engine.StartAsync(_game.Size, _game.Rule);
+            if (!_engine.Running) { Flash("引擎没有启动，看设置页"); return; }
+            int countAtStart = _game.Moves.Count;
+            await _engine.PositionAsync(_game.Size, _game.Moves);
+            int side = _game.Side;
+            var sw = Stopwatch.StartNew();
+            var rep = await _engine.GenMoveAsync(side, _settings.PerMoveMs / 1000.0);
             if (rep.StartsWith("?")) { Flash("引擎没有应答：" + rep); return; }
-            var pt = ParseGtpPoint(rep);
+            var pt = GtpEngine.ParseGtpPoint(rep, _game.Size);
             if (pt == null) { Flash("引擎返回 " + rep); return; }
-            if (!_board.Place(pt.Value.x, pt.Value.y, side)) return;
-            AddMoveItem(side, pt.Value.x, pt.Value.y);
-            if (!CheckEnd(pt.Value.x, pt.Value.y, side))
+            int x = pt.Value.x, y = pt.Value.y;
+            if (_blocked.Contains((x, y)))
             {
-                Redraw();
-                UpdateStatus();
+                await _engine.StartAnalysisAsync(120);
+                await Task.Delay(800);
+                await _engine.StopAnalysisAsync();
+                foreach (var mv in _engine.Ana.Moves)
+                {
+                    var q = GtpEngine.ParseGtpPoint(mv.Move, _game.Size);
+                    if (q != null && !_blocked.Contains(q.Value) && _game.BuildBoard(_game.Moves.Count).At(q.Value.x, q.Value.y) == 0)
+                    { x = q.Value.x; y = q.Value.y; break; }
+                }
+            }
+            if (_game.Moves.Count != countAtStart) return;
+            long ms = sw.ElapsedMilliseconds;
+            var err = _game.Apply(x, y);
+            if (err != null) return;
+            _game.Moves[^1].Ms = ms;
+            if (_game.TotalMs > 0)
+            {
+                if (side == 1) _game.BlackLeft -= ms; else _game.WhiteLeft -= ms;
+                if (_game.BlackLeft <= 0) _game.Result = "W-timeout";
+                if (_game.WhiteLeft <= 0) _game.Result = "B-timeout";
+            }
+            RecordBookResult();
+            RefreshAll();
+            if (!_game.Over && _game.Human == 0)
+            {
+                await Task.Delay(500);
+                _busy = false;
+                await AiMoveAsync();
+                return;
             }
         }
-        finally
+        finally { _busy = false; UpdateStatus(); }
+    }
+
+    private void Ai_Click(object sender, RoutedEventArgs e) => _ = AiMoveAsync();
+
+    private void Undo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _game.Undo();
+        if (_game.Human != 0 && _game.Moves.Count > 0 && _game.Side != _game.Human) _game.Undo();
+        _solveLines.Clear(); _balancePt = null;
+        RefreshAll();
+        _ = ResyncEngineAsync();
+    }
+
+    private void Redo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _game.Redo();
+        if (_game.Human != 0 && _game.Side != _game.Human) _game.Redo();
+        RefreshAll();
+        _ = ResyncEngineAsync();
+    }
+
+    private async Task ResyncEngineAsync()
+    {
+        if (!_engine.Running) return;
+        await SetAnalysisAsync(false);
+        await _engine.PositionAsync(_game.Size, _game.Moves);
+        if (_anaOn) await RunAnalysisAsync();
+    }
+
+    private void Resign_Click(object sender, RoutedEventArgs e)
+    {
+        if (_game.Over || _busy) return;
+        _game.Result = _game.Side == 1 ? "W+resign" : "B+resign";
+        RecordBookResult();
+        RefreshAll();
+    }
+
+    private void Draw_Click(object sender, RoutedEventArgs e)
+    {
+        if (_game.Over || _busy) return;
+        _game.Result = "draw";
+        RefreshAll();
+    }
+
+    // ---------- 复盘 ----------
+
+    private void PlySlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_syncing) return;
+        int v = (int)Math.Round(e.NewValue);
+        if (v == _game.Ply && !_game.Editing) return;
+        _game.Ply = v; _game.Editing = false;
+        _solveLines.Clear(); _balancePt = null;
+        RefreshAll();
+        _ = ResyncEngineAsync();
+    }
+
+    private void MoveList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MoveList.SelectedIndex < 0 || _syncing) return;
+        _game.Ply = MoveList.SelectedIndex + 1;
+        UpdateStatus(); Redraw();
+    }
+
+    private void PlyPrev_Click(object sender, RoutedEventArgs e) { SetPly(_game.Ply - 1); }
+    private void PlyNext_Click(object sender, RoutedEventArgs e) { SetPly(_game.Ply + 1); }
+    private void PlyStart_Click(object sender, RoutedEventArgs e) { SetPly(0); }
+    private void PlyEnd_Click(object sender, RoutedEventArgs e) { SetPly(_game.Moves.Count); }
+
+    private void SetPly(int v)
+    {
+        v = Math.Clamp(v, 0, _game.Moves.Count);
+        if (v == _game.Ply && !_game.Editing) return;
+        _game.Ply = v; _game.Editing = false;
+        _solveLines.Clear(); _balancePt = null;
+        RefreshAll();
+        _ = ResyncEngineAsync();
+    }
+
+    // ---------- 模式 / 执子 / 用时 ----------
+
+    private void ModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(sender, ModeButtons)) return;
+        _mode = Math.Max(0, ModeButtons.SelectedIndex);
+        BoardHint.Text = _mode switch
         {
-            _busy = false;
-            UpdateStatus();
-        }
+            1 => "摆子模式：点空白处放黑子",
+            2 => "摆子模式：点空白处放白子",
+            3 => "摆子模式：点棋子移除",
+            4 => "屏蔽模式：点棋盘切换屏蔽点",
+            _ => "",
+        };
     }
 
-    private int NextSide() => _board.History.Count % 2 == 0 ? 1 : 2;
-
-    private string GtpPoint(int x, int y) => Letters[x].ToString() + (y + 1);
-
-    private (int x, int y)? ParseGtpPoint(string s)
+    private void EditDone_Click(object sender, RoutedEventArgs e)
     {
-        s = s.Trim().ToUpperInvariant();
-        if (s.Length < 2) return null;
-        int idx = Letters.IndexOf(s[0]);
-        if (idx < 0 || !int.TryParse(s[1..], out var row)) return null;
-        int y = row - 1;
-        return y < 0 || y >= _board.Size ? null : (idx, y);
+        _game.Editing = false;
+        _game.Ply = _game.Moves.Count;
+        _mode = 0; ModeButtons.SelectedIndex = 0;
+        RefreshAll();
+        _ = ResyncEngineAsync();
+        if (_game.Human != 0 && _game.Side != _game.Human) _ = AiMoveAsync();
     }
 
-    private bool CheckEnd(int x, int y, int side)
+    private void HumanBlack_Click(object sender, RoutedEventArgs e) => SetHuman(1);
+    private void HumanWhite_Click(object sender, RoutedEventArgs e) => SetHuman(2);
+    private void HumanBoth_Click(object sender, RoutedEventArgs e) => SetHuman(0);
+    private void Swap_Click(object sender, RoutedEventArgs e) => SetHuman(_game.Human == 1 ? 2 : 1);
+
+    private void SetHuman(int h)
     {
-        if (!_board.IsWin(x, y, side, _rule)) return false;
-        _over = true;
-        _result = side == 1 ? "黑胜" : "白胜";
-        if (_human != 0) _result += side == _human ? " · 你赢了" : " · 你输了";
-        Redraw();
+        _game.Human = h;
+        _settings.Human = h; SaveSettings();
         UpdateStatus();
-        return true;
+        if (!_game.Over && !_busy && h != 0 && _game.Side != h && _game.Ply == _game.Moves.Count) _ = AiMoveAsync();
+        if (!_game.Over && !_busy && h == 0) _ = AiMoveAsync();
+    }
+
+    private void PerMoveBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PerMoveBox.SelectedIndex < 0) return;
+        _settings.PerMoveMs = new[] { 1000, 3000, 5000, 10000, 20000 }[PerMoveBox.SelectedIndex];
+        _game.PerMoveMs = _settings.PerMoveMs; SaveSettings(); UpdateStatus();
+    }
+
+    private void TotalBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TotalBox.SelectedIndex < 0) return;
+        _settings.TotalMs = new[] { 0, 600_000, 1_200_000, 1_800_000 }[TotalBox.SelectedIndex];
+        SaveSettings(); UpdateStatus();
+    }
+
+    private void Rotate_Click(object sender, RoutedEventArgs e) { _settings.Rot = (_settings.Rot + 1) % 4; SaveSettings(); Redraw(); }
+    private void FlipBtn_Click(object sender, RoutedEventArgs e) { _settings.Flip = FlipBtn.IsChecked == true; SaveSettings(); Redraw(); }
+
+    // ---------- 分析 ----------
+
+    private void AnaToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _ = SetAnalysisAsync(AnaToggle.IsChecked == true);
+    }
+
+    private async Task SetAnalysisAsync(bool on)
+    {
+        _anaOn = on;
+        _syncing = true; AnaToggle.IsChecked = on; _syncing = false;
+        if (!on)
+        {
+            await _engine.StopAnalysisAsync();
+            _candItems.Clear();
+            AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+            Redraw();
+        }
+        else await RunAnalysisAsync();
+    }
+
+    private async Task RunAnalysisAsync()
+    {
+        if (!_anaOn || _anaRunning || _busy) return;
+        _anaRunning = true;
+        try
+        {
+            await _engine.StopAnalysisAsync();
+            await _engine.StartAsync(_game.Size, _game.Rule);
+            if (!_engine.Running) { AnaHead.Text = "引擎未启动"; return; }
+            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            await _engine.StartAnalysisAsync(150);
+        }
+        finally { _anaRunning = false; }
+    }
+
+    private void UpdateAnalysisUi()
+    {
+        if (!_anaOn) return;
+        long now = DateTime.UtcNow.Ticks;
+        if (now - _lastAnaUi < TimeSpan.FromMilliseconds(120).Ticks) return;
+        _lastAnaUi = now;
+        var a = _engine.Ana;
+        int side = _game.ViewCount % 2 == 0 ? 1 : 2;
+        double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
+        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}";
+        WrBar.Value = blackWr * 100;
+        WrText.Text = $"{blackWr * 100:0.0}%";
+        _candItems.Clear();
+        foreach (var m in a.Moves.Take(12))
+        {
+            double wr = side == 1 ? m.Winrate : 1 - m.Winrate;
+            _candItems.Add($"{m.Move,-4} {wr * 100,5:0.0}%  {m.Visits,6}  {string.Join(" ", m.PV.Take(6))}");
+        }
+        Redraw();
+    }
+
+    private void AnaClear_Click(object sender, RoutedEventArgs e) { _balancePt = null; Redraw(); }
+
+    private async void Balance_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _busy = true; UpdateStatus();
+        try
+        {
+            AnaHead.Text = "正在寻找平衡点…";
+            await _engine.StartAsync(_game.Size, _game.Rule);
+            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            await _engine.StopAnalysisAsync();
+            await _engine.StartAnalysisAsync(100);
+            await Task.Delay(2500);
+            await _engine.StopAnalysisAsync();
+            var a = _engine.Ana;
+            MoveInfo? best = null; double bd = 9;
+            foreach (var m in a.Moves)
+            {
+                double d = Math.Abs(m.Winrate - 0.5);
+                if (d < bd) { bd = d; best = m; }
+            }
+            if (best == null) { AnaHead.Text = "没有拿到分析结果"; return; }
+            var pt = GtpEngine.ParseGtpPoint(best.Move, _game.Size);
+            if (pt != null) _balancePt = pt;
+            AnaHead.Text = $"平衡点 {best.Move} · 黑胜率 {(best.Winrate * 100):0.0}%（最接近 50%）";
+            Redraw();
+            if (_anaOn) await RunAnalysisAsync();
+        }
+        finally { _busy = false; UpdateStatus(); }
+    }
+
+    // ---------- 算杀 ----------
+
+    private void Vcf_Click(object sender, RoutedEventArgs e) => _ = SolveAsync("vcf");
+    private void Vct_Click(object sender, RoutedEventArgs e) => _ = SolveAsync("vct");
+
+    private async Task SolveAsync(string mode)
+    {
+        int attacker = SolveSideBox.SelectedIndex == 1 ? 1 : SolveSideBox.SelectedIndex == 2 ? 2 : (_game.ViewCount % 2 == 0 ? 1 : 2);
+        double sec = SolveSecBox.Value;
+        var board = _game.ViewBoard();
+        var blocked = new HashSet<(int, int)>(_blocked);
+        SolveText.Text = "搜索中…";
+        var sw = Stopwatch.StartNew();
+        var result = await Task.Run(() =>
+        {
+            var s = new Solver(board, attacker, blocked);
+            bool ok = s.Solve(mode, 14, sec, out var lines);
+            return (ok, lines, s.Nodes);
+        });
+        sw.Stop();
+        _solveLines = result.lines;
+        _solveItems.Clear();
+        int no = 0;
+        foreach (var st in result.lines)
+        {
+            if (st.Kind == "win") continue;
+            no++;
+            string who = st.Kind == "block" ? "防" : (attacker == 1 ? "黑" : "白");
+            string kind = st.Kind switch { "five" => "成五", "four" => "冲四", "three" => "活三", "block" => "必防", _ => st.Kind };
+            _solveItems.Add($"{no}. {who} {GtpEngine.GtpPoint(st.X, st.Y, _game.Size),-4} {kind}");
+        }
+        SolveText.Text = result.ok
+            ? $"{(attacker == 1 ? "黑" : "白")}方 {(mode == "vcf" ? "VCF" : "VCT")} 必胜！{no} 步 · {result.Nodes} 节点 · {sw.ElapsedMilliseconds} ms"
+            : $"未找到 {(mode == "vcf" ? "VCF" : "VCT")} 胜（{sw.ElapsedMilliseconds} ms，{result.Nodes} 节点）";
+        Redraw();
+    }
+
+    private void SolveClear_Click(object sender, RoutedEventArgs e) { _solveLines.Clear(); _solveItems.Clear(); SolveText.Text = "尚未搜索"; Redraw(); }
+
+    // ---------- 显示设置 ----------
+
+    private void ShowCoord_Toggled(object sender, RoutedEventArgs e) { _settings.ShowCoord = ShowCoordSw.IsOn; SaveSettings(); Redraw(); }
+    private void ShowNum_Toggled(object sender, RoutedEventArgs e) { _settings.ShowNum = ShowNumSw.IsOn; SaveSettings(); Redraw(); }
+    private void ShowForb_Toggled(object sender, RoutedEventArgs e) { _settings.ShowForb = ShowForbSw.IsOn; SaveSettings(); RefreshForbidden(); Redraw(); }
+    private void Theme_Toggled(object sender, RoutedEventArgs e) { _settings.Dark = ThemeSw.IsOn; SaveSettings(); Root.RequestedTheme = _settings.Dark ? ElementTheme.Dark : ElementTheme.Light; }
+
+    private void EngineApply_Click(object sender, RoutedEventArgs e)
+    {
+        _engine.Cfg.Threads = (int)ThreadsBox.Value;
+        _engine.Cfg.CachePow = (int)CachePowBox.Value;
+        _engine.Cfg.Batch = (int)BatchBox.Value;
+        _engine.Cfg.MaxVisits = (int)MaxVisitsBox.Value;
+        _engine.Cfg.Style = StyleBox.SelectedIndex switch { 0 => "solid", 2 => "sharp", _ => "normal" };
+        _settings.Engine = _engine.Cfg; SaveSettings();
+        _ = EngineApplyAsync();
+    }
+
+    private async Task EngineApplyAsync()
+    {
+        await SetAnalysisAsync(false);
+        _engine.Stop();
+        await StartEngineAsync();
+        if (_anaOn) await RunAnalysisAsync();
+    }
+
+    private async void GtpSend_Click(object sender, RoutedEventArgs e)
+    {
+        string cmd = GtpBox.Text.Trim();
+        if (cmd.Length == 0) return;
+        if (!_engine.Running) await StartEngineAsync();
+        var rep = await _engine.CmdAsync(cmd, 30_000);
+        GtpLog.Text = "> " + cmd + "\r\n" + rep + "\r\n\r\n" + GtpLog.Text;
+    }
+
+    // ---------- 开局库 ----------
+
+    private void RefreshBookText()
+    {
+        BookInfo.Text = $"{_book.Count} 个局面";
+        var b = _game.ViewBoard();
+        if (_book.TryGetValue(b.Hash().ToString(), out var list) && list.Count > 0)
+        {
+            var best = list.OrderByDescending(e => (double)e.Wins / (e.Wins + e.Loss + 1)).First();
+            BookText.Text = $"开局库：{GtpEngine.GtpPoint(best.X, best.Y, _game.Size)}（胜 {best.Wins} / 负 {best.Loss}）";
+        }
+        else BookText.Text = "";
+    }
+
+    private void BookAdd(Board before, int x, int y, bool win)
+    {
+        string k = before.Hash().ToString();
+        if (!_book.TryGetValue(k, out var list)) { list = new List<BookEntry>(); _book[k] = list; }
+        var e = list.FirstOrDefault(t => t.X == x && t.Y == y);
+        if (e == null) { e = new BookEntry { X = x, Y = y }; list.Add(e); }
+        if (win) e.Wins++; else e.Loss++;
+    }
+
+    private void RecordBookResult()
+    {
+        if (!_game.Over || _game.Moves.Count == 0) return;
+        var last = _game.Moves[^1];
+        bool win = (_game.Result.StartsWith("B+") && last.Side == 1) || (_game.Result.StartsWith("W+") && last.Side == 2);
+        BookAdd(_game.BuildBoard(_game.Moves.Count - 1), last.X, last.Y, win);
+        SaveBook();
+    }
+
+    private void BookCommit_Click(object sender, RoutedEventArgs e)
+    {
+        var moves = _game.Moves.ToList();
+        for (int i = 0; i < moves.Count - 1; i++)
+        {
+            var bb = new Board(_game.Size);
+            for (int j = 0; j < i; j++) bb.Place(moves[j].X, moves[j].Y, moves[j].Side);
+            bool win = (_game.Result.StartsWith("B+") && moves[i].Side == 1) || (_game.Result.StartsWith("W+") && moves[i].Side == 2);
+            BookAdd(bb, moves[i].X, moves[i].Y, win);
+        }
+        SaveBook(); RefreshBookText();
+    }
+
+    private void BookClear_Click(object sender, RoutedEventArgs e) { _book.Clear(); SaveBook(); RefreshBookText(); }
+
+    // ---------- 棋谱库 ----------
+
+    private void RefreshRecordList()
+    {
+        _recordItems.Clear();
+        foreach (var r in _records) _recordItems.Add($"{r.Id}. {r.Title} · {r.Size} 路 · {r.Moves.Count} 手 · {r.Result}");
+    }
+
+    private void RecordSave_Click(object sender, RoutedEventArgs e)
+    {
+        int id = _records.Count == 0 ? 1 : _records.Max(r => r.Id) + 1;
+        _records.Add(new RecordRec
+        {
+            Id = id, Title = string.IsNullOrWhiteSpace(RecordTitle.Text) ? DateTime.Now.ToString("MM-dd HH:mm") : RecordTitle.Text.Trim(),
+            Saved = DateTime.Now.Ticks, Size = _game.Size, Rule = (int)_game.Rule, Human = _game.Human,
+            Result = _game.Result, Moves = _game.Moves.Select(m => new MoveRec(m.X, m.Y, m.Side, m.Ms)).ToList(),
+        });
+        SaveRecords(); RefreshRecordList();
+    }
+
+    private void RecordLoad_Click(object sender, RoutedEventArgs e)
+    {
+        int idx = RecordList.SelectedIndex;
+        if (idx < 0 || idx >= _records.Count) return;
+        var r = _records[idx];
+        _game.Reset(r.Size, (RuleKind)r.Rule, r.Human, _settings.PerMoveMs, _settings.TotalMs);
+        _game.Moves = r.Moves.Select(m => new MoveRec(m.X, m.Y, m.Side, m.Ms)).ToList();
+        _game.Ply = _game.Moves.Count; _game.Result = r.Result;
+        _solveLines.Clear(); _balancePt = null;
+        RefreshAll();
+        _ = ResyncEngineAsync();
+    }
+
+    private void RecordDelete_Click(object sender, RoutedEventArgs e)
+    {
+        int idx = RecordList.SelectedIndex;
+        if (idx < 0) return;
+        _records.RemoveAt(idx); SaveRecords(); RefreshRecordList();
+    }
+
+    // ---------- 局面 ----------
+
+    private string HashDir => Path.Combine(DataDir, "hash");
+
+    private void RefreshHashList()
+    {
+        HashList.Items.Clear();
+        try
+        {
+            if (Directory.Exists(HashDir))
+                foreach (var f in Directory.GetFiles(HashDir, "*.json").OrderBy(Path.GetFileName))
+                    HashList.Items.Add(Path.GetFileNameWithoutExtension(f));
+        }
+        catch { }
+    }
+
+    private void HashSave_Click(object sender, RoutedEventArgs e)
+    {
+        string name = Regex.Replace(string.IsNullOrWhiteSpace(HashName.Text) ? "position1" : HashName.Text.Trim(), @"[\\/]", "_");
+        try
+        {
+            Directory.CreateDirectory(HashDir);
+            var rec = new HashRec { Size = _game.Size, Rule = (int)_game.Rule, Result = _game.Result,
+                Moves = _game.Moves.Select(m => new MoveRec(m.X, m.Y, m.Side)).ToList(), Hash = _game.BuildBoard(_game.Moves.Count).Hash().ToString() };
+            File.WriteAllText(Path.Combine(HashDir, name + ".json"), JsonSerializer.Serialize(rec, new JsonSerializerOptions { WriteIndented = true }));
+            RefreshHashList();
+            HashList.SelectedItem = name;
+            Flash("已保存局面 " + name);
+        }
+        catch (Exception ex) { Flash("保存失败：" + ex.Message); }
+    }
+
+    private void HashLoad_Click(object sender, RoutedEventArgs e)
+    {
+        string name = HashList.SelectedItem as string ?? HashName.Text.Trim();
+        string p = Path.Combine(HashDir, name + ".json");
+        if (!File.Exists(p)) { Flash("没有这个局面：" + name); return; }
+        try
+        {
+            var rec = JsonSerializer.Deserialize<HashRec>(File.ReadAllText(p));
+            if (rec == null || rec.Size < 10) { Flash("文件内容不对"); return; }
+            _game.Reset(rec.Size, (RuleKind)rec.Rule, _game.Human, _settings.PerMoveMs, _settings.TotalMs);
+            _game.Moves = rec.Moves; _game.Ply = rec.Moves.Count; _game.Result = rec.Result;
+            RefreshAll(); _ = ResyncEngineAsync();
+        }
+        catch (Exception ex) { Flash("载入失败：" + ex.Message); }
+    }
+
+    // ---------- 导入导出 ----------
+
+    private string BuildSgf()
+    {
+        var sb = new StringBuilder();
+        sb.Append("(;GM[4]FF[4]CA[UTF-8]AP[KataGomoStudio]SZ[").Append(_game.Size).Append("]KM[0]");
+        if (_game.Over) sb.Append("RE[").Append(_game.Result).Append(']');
+        sb.Append(')');
+        foreach (var m in _game.Moves)
+            sb.Append(';').Append(m.Side == 1 ? 'B' : 'W').Append('[').Append((char)('a' + m.X)).Append((char)('a' + m.Y)).Append(']');
+        sb.Append(')');
+        return sb.ToString();
+    }
+
+    private void SgfExport_Click(object sender, RoutedEventArgs e)
+    {
+        ImportBox.Text = BuildSgf();
+        Flash("SGF 已生成到下方文本框，可复制保存");
+    }
+
+    private void SgfImport_Click(object sender, RoutedEventArgs e) => ImportText(ImportBox.Text);
+
+    private void ImportText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) { Flash("没有内容"); return; }
+        int size = 15, rule = (int)_game.Rule;
+        var msz = Regex.Match(text, @"SZ\[(\d+)\]");
+        if (msz.Success) size = int.Parse(msz.Groups[1].Value);
+        var moves = new List<MoveRec>();
+        bool sgf = text.Contains(";B[") || text.Contains(";W[");
+        if (sgf)
+        {
+            foreach (Match m in Regex.Matches(text, @";\s*([BW])\s*\[([a-z])([a-z])\]"))
+            {
+                int x = m.Groups[2].Value[0] - 'a', y = m.Groups[3].Value[0] - 'a';
+                if (x < 0 || y < 0 || x >= size || y >= size) continue;
+                moves.Add(new MoveRec(x, y, m.Groups[1].Value == "B" ? 1 : 2));
+            }
+        }
+        else
+        {
+            foreach (var line in text.Split('\n'))
+            {
+                var l = line.Trim();
+                if (l.Length == 0 || l.StartsWith('#')) continue;
+                if (l.StartsWith("size="))
+                {
+                    foreach (var kv in l.Split(' '))
+                    {
+                        var p = kv.Split('=');
+                        if (p.Length != 2) continue;
+                        if (p[0] == "size" && int.TryParse(p[1], out int sz)) size = sz;
+                        if (p[0] == "rule" && int.TryParse(p[1], out int rl)) rule = rl;
+                    }
+                    continue;
+                }
+                var parts = l.Split(',');
+                if (parts.Length != 3) continue;
+                if (int.TryParse(parts[0], out int x) && int.TryParse(parts[1], out int y) && int.TryParse(parts[2], out int s)
+                    && x >= 0 && y >= 0 && x < size && y < size)
+                    moves.Add(new MoveRec(x, y, s));
+            }
+        }
+        if (moves.Count == 0) { Flash("没有解析到着法"); return; }
+        _game.Reset(size, (RuleKind)rule, _game.Human, _settings.PerMoveMs, _settings.TotalMs);
+        _game.Moves = moves; _game.Ply = moves.Count;
+        RefreshAll(); _ = ResyncEngineAsync();
+        Flash($"已导入 {moves.Count} 手");
+    }
+
+    private void CopyMoves_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(BuildSgf());
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+            Flash("SGF 已复制到剪贴板");
+        }
+        catch (Exception ex) { Flash("复制失败：" + ex.Message); }
+    }
+
+    // ---------- 刷新 / 绘制 ----------
+
+    private void RefreshForbidden()
+    {
+        _forbidden.Clear();
+        if (_settings.ShowForb && _game.Rule == RuleKind.Renju && !_game.Over && _game.ViewCount % 2 == 0)
+            _forbidden = _game.ViewBoard().ForbiddenPoints(60);
+    }
+
+    private void RefreshAll()
+    {
+        RefreshForbidden();
+        _syncing = true;
+        _moveItems.Clear();
+        for (int i = 0; i < _game.Moves.Count; i++)
+        {
+            var m = _game.Moves[i];
+            _moveItems.Add($"{i + 1,3}. {(m.Side == 1 ? "●" : "○")} {GtpEngine.GtpPoint(m.X, m.Y, _game.Size),-4}");
+        }
+        MoveList.SelectedIndex = _game.ViewCount - 1;
+        _syncing = false;
+        UpdateStatus();
+        RefreshBookText();
+        Redraw();
+        if (_anaOn) _ = RunAnalysisAsync();
     }
 
     private void UpdateStatus()
     {
-        if (_over)
+        if (_game.Over)
         {
-            TurnText.Text = "对局结束";
-            StatusPill.Text = _result;
+            TurnText.Text = "对局结束 · " + _game.ResultText();
+            StatusPill.Text = _game.ResultText();
             ThinkBar.Visibility = Visibility.Collapsed;
-            return;
         }
-        int side = NextSide();
-        bool mine = _human != 0 && side == _human;
-        TurnText.Text = _busy ? "电脑思考中…" : mine ? "轮到你落子" : _human == 0 ? "AI 对局" : "等电脑落子";
-        RuleText.Text = $"{RuleName(_rule)} · {_board.Size} 路 · 第 {_board.History.Count} 手 · 每步 {_perMoveMs / 1000.0:0.0}s";
-        StatusPill.Text = _busy ? "思考中" : mine ? "你的回合" : "进行中";
-        ThinkBar.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
+        else
+        {
+            int side = _game.Side;
+            bool mine = _game.Human != 0 && side == _game.Human;
+            TurnText.Text = _game.Editing ? "摆子中" : _busy ? "电脑思考中…" : _game.Human == 0 ? "AI 对局" : mine ? "轮到你落子" : "等电脑落子";
+            StatusPill.Text = _busy ? "思考中" : _game.Ply < _game.Moves.Count ? "复盘中" : mine ? "你的回合" : "进行中";
+            ThinkBar.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
+        }
+        RuleText.Text = $"{RuleName(_game.Rule)} · {_game.Size} 路 · 第 {_game.Moves.Count} 手 · 每步 {_settings.PerMoveMs / 1000.0:0}s";
+        ClockText.Text = _settings.TotalMs > 0 ? $"剩余  黑 {Time(_game.BlackLeft)}   白 {Time(_game.WhiteLeft)}" : "";
+        _syncing = true;
+        PlySlider.Maximum = _game.Moves.Count;
+        PlySlider.Value = _game.ViewCount;
+        _syncing = false;
+        PlyText.Text = $"{_game.ViewCount} / {_game.Moves.Count}";
     }
 
-    private static string RuleName(RuleKind r) => r switch
-    {
-        RuleKind.Standard => "六不胜",
-        RuleKind.Renju => "有禁手",
-        _ => "无禁手",
-    };
+    private static string Time(long ms) => TimeSpan.FromMilliseconds(Math.Max(0, ms)).ToString(@"mm\:ss");
+
+    private static string RuleName(RuleKind r) => r switch { RuleKind.Standard => "六不胜", RuleKind.Renju => "有禁手", _ => "无禁手" };
 
     private void Flash(string msg)
     {
         StatusPill.Text = msg;
-        Task.Delay(2200).ContinueWith(_ => DispatcherQueue.TryEnqueue(UpdateStatus));
+        Task.Delay(2500).ContinueWith(_ => DispatcherQueue.TryEnqueue(UpdateStatus));
     }
 
     private void BoardImage_SizeChanged(object sender, SizeChangedEventArgs e) => Redraw();
 
     private void Redraw()
     {
+        _renderDirty = true;
+        if (_rendering) return;
+        _ = RenderLoopAsync();
+    }
+
+    private async Task RenderLoopAsync()
+    {
+        _rendering = true;
+        try
+        {
+            while (_renderDirty)
+            {
+                _renderDirty = false;
+                int version = ++_renderVersion;
+                await Task.Delay(40);
+                if (version != _renderVersion) continue;
+                await RenderOnceAsync(version);
+            }
+        }
+        catch (Exception ex) { App.Log("render loop: " + ex); }
+        finally { _rendering = false; }
+    }
+
+    private async Task RenderOnceAsync(int version)
+    {
         double w = BoardImage.ActualWidth, h = BoardImage.ActualHeight;
-        if (w < 80 || h < 80) return;
+        if (w < 80 || h < 80) { App.Log($"board too small {w}x{h}"); return; }
         double scale = BoardImage.XamlRoot?.RasterizationScale ?? 1.0;
         int pw = (int)Math.Round(w * scale), ph = (int)Math.Round(h * scale);
 
-        var last = _board.Last;
-        var bmp = BoardRenderer.Render(_board, pw, ph, out _cell, out _ox, out _oy,
-            last?.X ?? -1, last?.Y ?? -1);
-        _cell /= scale; _ox /= scale; _oy /= scale;
-        BoardImage.Source = bmp;
-    }
-
-    private void AddMoveItem(int side, int x, int y)
-    {
-        int no = _board.History.Count;
-        _moveItems.Add($"{no}. {Letters[x]}{y + 1}  {(side == 1 ? "●" : "○")}");
-    }
-
-    private void RebuildMoveList()
-    {
-        _moveItems.Clear();
-        for (int i = 0; i < _board.History.Count; i++)
+        var board = _game.ViewBoard();
+        var last = board.HistoryNumber.Count > 0 ? board.HistoryNumber[^1] : (-1, -1);
+        var o = new RenderOptions
         {
-            var m = _board.History[i];
-            _moveItems.Add($"{i + 1}. {Letters[m.X]}{m.Y + 1}  {(m.Side == 1 ? "●" : "○")}");
+            LastX = last.Item1, LastY = last.Item2, Rot = _settings.Rot, Flip = _settings.Flip,
+            ShowCoord = _settings.ShowCoord, ShowNum = _settings.ShowNum, ShowLast = true,
+            Blocked = _blocked, Forbidden = _forbidden, Hover = _hover,
+        };
+        if (_anaOn && _engine.Ana.Busy)
+        {
+            int side = _game.ViewCount % 2 == 0 ? 1 : 2;
+            int k = 0;
+            foreach (var m in _engine.Ana.Moves.Take(8))
+            {
+                var pt = GtpEngine.ParseGtpPoint(m.Move, _game.Size);
+                if (pt == null || board.At(pt.Value.x, pt.Value.y) != 0) continue;
+                double wr = side == 1 ? m.Winrate : 1 - m.Winrate;
+                o.Candidates.Add((pt.Value.x, pt.Value.y, (wr * 100).ToString("0"), k == 0));
+                k++;
+            }
+        }
+        if (_balancePt.HasValue && board.At(_balancePt.Value.x, _balancePt.Value.y) == 0)
+            o.Candidates.Add((_balancePt.Value.x, _balancePt.Value.y, "50", true));
+        int no = 0;
+        foreach (var st in _solveLines)
+        {
+            if (st.Kind == "win") continue;
+            no++;
+            o.SolveMarks.Add((st.X, st.Y, no, st.Kind != "block"));
+        }
+
+        byte[] buf = BoardRenderer.RenderPixels(board, pw, ph, o, out _cell, out _ox, out _oy);
+        _cell /= scale; _ox /= scale; _oy /= scale;
+
+        try
+        {
+            var buffer = CryptographicBuffer.CreateFromByteArray(buf);
+            var sb = SoftwareBitmap.CreateCopyFromBuffer(buffer, BitmapPixelFormat.Bgra8, pw, ph, BitmapAlphaMode.Ignore);
+            var src = new SoftwareBitmapSource();
+            await src.SetBitmapAsync(sb);
+            if (version != _renderVersion) return;
+            BoardImage.Source = src;
+            App.Log($"board rendered {pw}x{ph} via SoftwareBitmapSource");
+        }
+        catch (Exception ex)
+        {
+            App.Log("SoftwareBitmapSource failed: " + ex.Message);
+            try
+            {
+                var wb = new WriteableBitmap(pw, ph);
+                using (var s = wb.PixelBuffer.AsStream()) s.Write(buf, 0, buf.Length);
+                BoardImage.Source = wb;
+            }
+            catch (Exception ex2) { App.Log("WriteableBitmap failed: " + ex2.Message); BoardHint.Text = "棋盘渲染失败，见 winui.log"; }
         }
     }
+
+    // ---------- 文件 ----------
+
+    private static T? LoadJson<T>(string file, T def)
+    {
+        try
+        {
+            string p = Path.Combine(DataDir, file);
+            if (!File.Exists(p)) return def;
+            var v = JsonSerializer.Deserialize<T>(File.ReadAllText(p));
+            return v ?? def;
+        }
+        catch { return def; }
+    }
+
+    private static void SaveJson<T>(string file, T v)
+    {
+        try { File.WriteAllText(Path.Combine(DataDir, file), JsonSerializer.Serialize(v, new JsonSerializerOptions { WriteIndented = true })); } catch { }
+    }
+
+    private static Settings LoadSettings()
+    {
+        var s = LoadJson("settings.json", new Settings()) ?? new Settings();
+        s.Engine ??= new EngineCfg();
+        return s;
+    }
+
+    private void SaveSettings()
+    {
+        _settings.Engine = _engine.Cfg;
+        SaveJson("settings.json", _settings);
+    }
+
+    private static Dictionary<string, List<BookEntry>> LoadBook() => LoadJson("book.json", new Dictionary<string, List<BookEntry>>()) ?? new();
+    private void SaveBook() => SaveJson("book.json", _book);
+    private static List<RecordRec> LoadRecords() => LoadJson("records.json", new List<RecordRec>()) ?? new();
+    private void SaveRecords() => SaveJson("records.json", _records);
 }
