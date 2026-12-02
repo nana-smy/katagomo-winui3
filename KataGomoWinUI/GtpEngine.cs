@@ -131,6 +131,14 @@ public class GtpEngine
         if (Cfg.Style == "solid") over.AddRange(new[] { "cpuctExploration=0.45", "rootPolicyTemperature=1.0" });
         else if (Cfg.Style == "sharp") over.AddRange(new[] { "cpuctExploration=0.95", "rootPolicyTemperature=1.6" });
         if (Cfg.MaxVisits > 0) over.Add($"maxVisits={Cfg.MaxVisits}");
+        // 固定调优缓存目录：解压到不同文件夹也不再重新 autotune（省 40-60 秒）
+        try
+        {
+            string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KataGomoStudio");
+            Directory.CreateDirectory(home);
+            over.Add("homeDataDir=" + home.Replace('\\', '/'));
+        }
+        catch { }
 
         var psi = new ProcessStartInfo
         {
@@ -222,8 +230,11 @@ public class GtpEngine
         catch { }
     }
 
+    public long InfoLines;
+
     private void ParseInfo(string line)
     {
+        if (++InfoLines % 200 == 1) App.Log($"info lines {InfoLines} busy -> ui");
         var a = new Analysis { At = DateTime.UtcNow.Ticks, Busy = true };
         MoveInfo? cur = null;
         bool inPV = false;

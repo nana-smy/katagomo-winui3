@@ -76,6 +76,7 @@ public sealed partial class MainWindow : Window
     private List<RecordRec> _records = LoadRecords();
 
     private bool _busy, _anaOn = true, _anaRunning, _syncing, _rendering, _renderDirty;
+    private string _anaPosKey = "";
     private int _renderVersion;
     private long _lastAnaUi;
     private int _mode;                       // 0 落子 1 摆黑 2 摆白 3 清除 4 屏蔽
@@ -485,11 +486,15 @@ public sealed partial class MainWindow : Window
         _anaRunning = true;
         try
         {
+            string key = $"{_game.Size}|{_game.ViewCount}|{string.Join(",", _game.Moves.Take(_game.ViewCount).Select(m => m.X + "," + m.Y))}";
+            if (_anaPosKey == key && _engine.Running) return;
+            _anaPosKey = key;
             await _engine.StopAnalysisAsync();
             await _engine.StartAsync(_game.Size, _game.Rule);
-            if (!_engine.Running) { AnaHead.Text = "引擎未启动"; return; }
-            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
-            await _engine.StartAnalysisAsync(150);
+            if (!_engine.Running) { AnaHead.Text = "引擎未启动"; _anaPosKey = ""; return; }
+            await _engine.PositionIncrementalAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            var r = await _engine.StartAnalysisAsync(150);
+            App.Log("analysis start -> " + (r.Length == 0 ? "sent" : r));
         }
         finally { _anaRunning = false; }
     }
@@ -527,7 +532,7 @@ public sealed partial class MainWindow : Window
         {
             AnaHead.Text = "正在寻找平衡点…";
             await _engine.StartAsync(_game.Size, _game.Rule);
-            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            await _engine.PositionIncrementalAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
             await _engine.StopAnalysisAsync();
             await _engine.StartAnalysisAsync(100);
             await Task.Delay(2500);

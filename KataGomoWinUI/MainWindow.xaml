@@ -236,7 +236,7 @@
           </Grid>
 
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Padding="16,12,16,20" Spacing="10">
+            <StackPanel Padding="18,14,18,24" Spacing="14">
 
               <!-- 对局设置 -->
               <StackPanel x:Name="DrawerGamePanel" Spacing="10">
@@ -351,10 +351,10 @@
                 <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
 
                 <TextBlock Text="显示" FontSize="12" FontWeight="SemiBold" />
-                <ToggleSwitch x:Name="ShowCoordSw" Header="坐标" IsOn="True" Toggled="ShowCoord_Toggled" />
-                <ToggleSwitch x:Name="ShowNumSw" Header="手数" IsOn="True" Toggled="ShowNum_Toggled" />
-                <ToggleSwitch x:Name="ShowForbSw" Header="标记禁手点" IsOn="True" Toggled="ShowForb_Toggled" />
-                <ToggleSwitch x:Name="ThemeSw" Header="深色主题" IsOn="False" Toggled="Theme_Toggled" />
+                <ToggleSwitch x:Name="ShowCoordSw" Header="坐标" Margin="0,0,0,4" IsOn="True" Toggled="ShowCoord_Toggled" />
+                <ToggleSwitch x:Name="ShowNumSw" Header="手数" Margin="0,0,0,4" IsOn="True" Toggled="ShowNum_Toggled" />
+                <ToggleSwitch x:Name="ShowForbSw" Header="标记禁手点" Margin="0,0,0,4" IsOn="True" Toggled="ShowForb_Toggled" />
+                <ToggleSwitch x:Name="ThemeSw" Header="深色主题" Margin="0,0,0,4" IsOn="False" Toggled="Theme_Toggled" />
               </StackPanel>
 
               <!-- 算杀 -->
