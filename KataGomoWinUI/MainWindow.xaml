@@ -8,63 +8,77 @@
     <MicaBackdrop />
   </Window.SystemBackdrop>
 
-  <Grid x:Name="Root" RowDefinitions="48,*" ColumnDefinitions="76,*,430"
+  <Grid x:Name="Root" RowDefinitions="52,*" ColumnDefinitions="80,*,404"
         Background="{ThemeResource LayerFillColorDefaultBrush}">
 
-    <!-- 顶栏 -->
-    <Grid Grid.Row="0" Grid.ColumnSpan="3" Padding="16,0">
+    <!-- 顶栏：只有标题与状态，功能不在此重复 -->
+    <Grid Grid.Row="0" Grid.ColumnSpan="3" Padding="18,0"
+          BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <Grid Width="26" Height="26">
-          <Ellipse Width="17" Height="17" Fill="#1E1E1E" Stroke="#3A3A3A" StrokeThickness="0.5"
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+        <Grid Width="28" Height="28">
+          <Ellipse Width="18" Height="18" Fill="#181818" Stroke="#404040" StrokeThickness="0.6"
                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,1,0,0" />
-          <Ellipse Width="17" Height="17" Fill="#FAFAFA" Stroke="#B8B8B8" StrokeThickness="0.8"
+          <Ellipse Width="18" Height="18" Fill="#FBFBFB" Stroke="#C4C4C4" StrokeThickness="0.9"
                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,1" />
         </Grid>
-        <TextBlock Text="KataGomo Studio" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="KataGomo Studio" FontSize="15" FontWeight="SemiBold" />
+          <TextBlock x:Name="SubTitle" Text="五子棋 · 核显引擎" FontSize="10.5"
+                     Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+        </StackPanel>
       </StackPanel>
 
-      <CommandBar Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Background="Transparent" IsOpen="False" DefaultLabelPosition="Right">
-        <AppBarButton Icon="Add" Label="新局" Click="NewGame_Click" />
-        <AppBarButton Icon="Undo" Label="悔棋" Click="Undo_Click" />
-        <AppBarButton Icon="Redo" Label="重做" Click="Redo_Click" />
-        <AppBarSeparator />
-        <AppBarButton Icon="Play" Label="AI 走" Click="Ai_Click" />
-        <AppBarButton Icon="Cancel" Label="认输" Click="Resign_Click" />
-      </CommandBar>
+      <Border Grid.Column="2" CornerRadius="14" Padding="14,5" VerticalAlignment="Center"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <TextBlock x:Name="StatusPill" Text="就绪" FontSize="12" VerticalAlignment="Center" />
+      </Border>
 
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Border CornerRadius="13" Padding="12,5"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-          <TextBlock x:Name="StatusPill" Text="就绪" FontSize="12" VerticalAlignment="Center" />
-        </Border>
-      </StackPanel>
+      <Button Grid.Column="3" Content="新局" Click="NewGame_Click" Margin="10,0,0,0"
+              Padding="14,6" FontSize="12.5" VerticalAlignment="Center" />
     </Grid>
 
-    <!-- 左侧竖向工具栏（仿 Yixin-Board） -->
-    <Border Grid.Row="1" Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+    <!-- 左侧竖向工具栏（仿弈心，按用途分组） -->
+    <Border Grid.Row="1" Grid.Column="0" BorderThickness="0,0,1,0"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             Background="{ThemeResource LayerFillColorAltBrush}">
-      <StackPanel Spacing="2" Padding="0,8,0,8" HorizontalAlignment="Center">
-        <Button Click="NewGame_Click" Content="新局" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="新局" />
-        <Button Click="PlyStart_Click" Content="首步" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="回到开局" />
-        <Button Click="PlyPrev_Click" Content="上一步" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="前一手" />
-        <Button Click="PlyNext_Click" Content="下一步" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="后一手" />
-        <Button Click="PlyEnd_Click" Content="末步" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="跳到最新" />
-        <Rectangle Height="1" Width="42" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
-        <Button Click="Undo_Click" Content="悔棋" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="悔棋" />
-        <Button Click="Redo_Click" Content="重做" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="重做" />
-        <Rectangle Height="1" Width="42" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
-        <Button Click="Ai_Click" Content="AI 走" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="让引擎走一步" />
-        <ToggleButton x:Name="AnaToggle" Content="分析" Width="62" Padding="0,9" FontSize="12.5" Click="AnaToggle_Click" ToolTipService.ToolTip="引擎实时分析" />
-        <Button Click="Resign_Click" Content="认输" Width="62" Padding="0,9" FontSize="12.5" ToolTipService.ToolTip="认输" />
-      </StackPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="2" Padding="0,8,0,12" HorizontalAlignment="Center">
+
+          <Button Click="PlyStart_Click" Content="首步" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="回到开局" />
+          <Button Click="PlyPrev_Click" Content="上一步" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="前一局面" />
+          <Button Click="PlyNext_Click" Content="下一步" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="后一局面" />
+          <Button Click="PlyEnd_Click" Content="末步" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="跳到最新" />
+
+          <Rectangle Height="1" Width="44" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
+
+          <Button Click="Undo_Click" Content="悔棋" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="悔棋" />
+          <Button Click="Redo_Click" Content="重做" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="重做" />
+          <Button Click="Ai_Click" Content="AI 走" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="让引擎走一步" />
+          <Button Click="Resign_Click" Content="认输" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="认输" />
+
+          <Rectangle Height="1" Width="44" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
+
+          <ToggleButton x:Name="AnaToggle" Content="分析" Width="64" Padding="0,8" FontSize="12"
+                        IsChecked="True" Click="AnaToggle_Click" ToolTipService.ToolTip="引擎实时分析" />
+          <Button Click="Balance_Click" Content="平衡点" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="找最接近五五开的点" />
+          <Button Click="AnaClear_Click" Content="清标记" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="清除棋盘上的候选标记" />
+
+          <Rectangle Height="1" Width="44" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
+
+          <Button Click="DrawerGame_Click" Content="对局" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="执子、限时、摆子" />
+          <Button Click="DrawerEngine_Click" Content="引擎" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="线程、缓存、棋风" />
+          <Button Click="DrawerSolve_Click" Content="算杀" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="本地 VCF / VCT" />
+          <Button Click="DrawerLib_Click" Content="库" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="开局库、棋谱、局面" />
+        </StackPanel>
+      </ScrollViewer>
     </Border>
 
     <!-- 棋盘 -->
@@ -74,8 +88,10 @@
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <Border x:Name="BoardCard" Grid.Row="0" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" SizeChanged="BoardImage_SizeChanged">
+      <Border x:Name="BoardCard" Grid.Row="0" CornerRadius="10"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+              SizeChanged="BoardImage_SizeChanged">
         <Grid>
           <Image x:Name="BoardImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                  PointerPressed="Board_PointerPressed" PointerMoved="Board_PointerMoved" PointerExited="Board_PointerExited" />
@@ -85,242 +101,105 @@
       </Border>
 
       <Grid Grid.Row="1" Margin="4,10,4,0">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
         <TextBlock Grid.Column="0" Text="复盘" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"
                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <Slider x:Name="PlySlider" Grid.Column="1" Minimum="0" Maximum="0" StepFrequency="1" Value="0"
                 ValueChanged="PlySlider_ValueChanged" />
         <TextBlock Grid.Column="2" x:Name="PlyText" Text="0 / 0" FontSize="12" VerticalAlignment="Center"
                    Margin="10,0,0,0" />
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0">
-          <Button Content="&lt;&lt;" Click="PlyStart_Click" Padding="10,4" />
-          <Button Content="&lt;" Click="PlyPrev_Click" Padding="10,4" />
-          <Button Content="&gt;" Click="PlyNext_Click" Padding="10,4" />
-          <Button Content="&gt;&gt;" Click="PlyEnd_Click" Padding="10,4" />
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5" Margin="10,0,0,0">
+          <Button Content="&#171;" Click="PlyStart_Click" Padding="9,3" FontSize="12" />
+          <Button Content="&#8249;" Click="PlyPrev_Click" Padding="9,3" FontSize="12" />
+          <Button Content="&#8250;" Click="PlyNext_Click" Padding="9,3" FontSize="12" />
+          <Button Content="&#187;" Click="PlyEnd_Click" Padding="9,3" FontSize="12" />
         </StackPanel>
       </Grid>
     </Grid>
 
-    <!-- 右侧面板：仿弈心，连续分区 + 底部命令行 -->
+    <!-- 右侧：局面摘要 + 分析文本（仿弈心 textlog）+ 命令行 -->
     <Grid Grid.Row="1" Grid.Column="2" Background="{ThemeResource LayerFillColorAltBrush}">
       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Padding="10,10,10,16" Spacing="8">
-
-          <!-- 局面摘要（常驻） -->
-          <Border Style="{StaticResource CardStyle}" Padding="14,10">
-            <StackPanel Spacing="4">
-              <TextBlock x:Name="TurnText" Text="轮到你落子" FontSize="17" FontWeight="SemiBold" />
-              <TextBlock x:Name="RuleText" Text="无禁手 · 15 路" FontSize="12"
-                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-              <TextBlock x:Name="BookText" Text="" FontSize="12"
-                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" />
-              <ProgressBar x:Name="ThinkBar" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,4,0,0" />
-            </StackPanel>
-          </Border>
-
-          <!-- 引擎分析（常驻，仿弈心候选着法列表） -->
-          <Border Style="{StaticResource CardStyle}" Padding="14,10">
-            <StackPanel Spacing="6">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="引擎分析" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                  <Button Content="平衡点" Click="Balance_Click" Padding="10,4" FontSize="12" />
-                  <Button Content="清空" Click="AnaClear_Click" Padding="10,4" FontSize="12" />
-                </StackPanel>
-              </Grid>
-              <ProgressBar x:Name="WrBar" Minimum="0" Maximum="100" Value="50" Height="5" />
-              <TextBlock x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="12" TextWrapping="Wrap" />
-              <TextBlock x:Name="WrText" Text="黑 50%" FontSize="11"
-                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="8,6">
-                <ListView x:Name="CandList" SelectionMode="None" Background="Transparent" BorderThickness="0"
-                          MaxHeight="360" ScrollViewer.VerticalScrollBarVisibility="Auto">
-                  <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                      <Setter Property="MinHeight" Value="22" />
-                      <Setter Property="Padding" Value="4,0" />
-                      <Setter Property="FontSize" Value="12" />
-                      <Setter Property="FontFamily" Value="Consolas" />
-                    </Style>
-                  </ListView.ItemContainerStyle>
-                </ListView>
-              </Border>
-              <TextBlock Text="候选点同时标在棋盘上：深蓝=最佳，浅蓝=其他候选，数字为黑棋胜率(%)" FontSize="11"
-                         Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
-            </StackPanel>
-          </Border>
-
-          <!-- 对局操作 -->
-          <Expander Header="对局操作" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="8" Padding="0,8,0,2">
-              <ComboBox x:Name="ModeButtons" SelectedIndex="0" SelectionChanged="ModeButtons_SelectionChanged" HorizontalAlignment="Stretch">
-                <ComboBoxItem Content="点击棋盘：对局落子" />
-                <ComboBoxItem Content="点击棋盘：摆黑子" />
-                <ComboBoxItem Content="点击棋盘：摆白子" />
-                <ComboBoxItem Content="点击棋盘：清除棋子" />
-                <ComboBoxItem Content="点击棋盘：屏蔽点（红叉）" />
-              </ComboBox>
-              <Button Content="摆子完成，继续对局" Click="EditDone_Click" HorizontalAlignment="Stretch" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="执黑" Click="HumanBlack_Click" Padding="12,6" />
-                <Button Content="执白" Click="HumanWhite_Click" Padding="12,6" />
-                <Button Content="双 AI" Click="HumanBoth_Click" Padding="12,6" />
-                <Button Content="交换" Click="Swap_Click" Padding="12,6" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="每步" VerticalAlignment="Center" FontSize="12" />
-                <ComboBox x:Name="PerMoveBox" SelectionChanged="PerMoveBox_SelectionChanged" MinWidth="80">
-                  <ComboBoxItem Content="1 秒" />
-                  <ComboBoxItem Content="3 秒" />
-                  <ComboBoxItem Content="5 秒" />
-                  <ComboBoxItem Content="10 秒" />
-                  <ComboBoxItem Content="20 秒" />
-                </ComboBox>
-                <TextBlock Text="总用时" VerticalAlignment="Center" FontSize="12" />
-                <ComboBox x:Name="TotalBox" SelectionChanged="TotalBox_SelectionChanged" MinWidth="80">
-                  <ComboBoxItem Content="不限" />
-                  <ComboBoxItem Content="10 分钟" />
-                  <ComboBoxItem Content="20 分钟" />
-                  <ComboBoxItem Content="30 分钟" />
-                </ComboBox>
-              </StackPanel>
-              <TextBlock x:Name="ClockText" Text="" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="求和" Click="Draw_Click" Padding="12,6" />
-                <Button Content="旋转 90°" Click="Rotate_Click" Padding="12,6" />
-                <ToggleButton x:Name="FlipBtn" Content="翻转" Click="FlipBtn_Click" Padding="12,6" />
-              </StackPanel>
-              <TextBlock Text="手数" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
-              <ListView x:Name="MoveList" SelectionMode="Single" Background="Transparent"
-                        BorderThickness="0" MaxHeight="200" SelectionChanged="MoveList_SelectionChanged">
-                <ListView.ItemContainerStyle>
-                  <Style TargetType="ListViewItem">
-                    <Setter Property="MinHeight" Value="24" />
-                    <Setter Property="Padding" Value="8,1" />
-                    <Setter Property="FontSize" Value="12" />
-                    <Setter Property="FontFamily" Value="Consolas" />
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                  </Style>
-                </ListView.ItemContainerStyle>
-              </ListView>
-            </StackPanel>
-          </Expander>
-
-          <!-- 算杀 -->
-          <Expander Header="本地算杀（VCF / VCT，不用引擎）" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="8" Padding="0,8,0,2">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="VCF 冲四胜" Click="Vcf_Click" Padding="12,6" />
-                <Button Content="VCT 威胁胜" Click="Vct_Click" Padding="12,6" />
-                <Button Content="清除结果" Click="SolveClear_Click" Padding="12,6" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="时限(秒)" VerticalAlignment="Center" FontSize="12" />
-                <NumberBox x:Name="SolveSecBox" Value="3" Minimum="1" Maximum="120" SpinButtonPlacementMode="Inline" Width="100" />
-                <ComboBox x:Name="SolveSideBox" MinWidth="100">
-                  <ComboBoxItem Content="当前行棋方" />
-                  <ComboBoxItem Content="黑" />
-                  <ComboBoxItem Content="白" />
-                </ComboBox>
-              </StackPanel>
-              <TextBlock x:Name="SolveText" Text="尚未搜索" FontSize="12" TextWrapping="Wrap" />
-              <ListView x:Name="SolveList" SelectionMode="None" Background="Transparent" BorderThickness="0" MaxHeight="300">
-                <ListView.ItemContainerStyle>
-                  <Style TargetType="ListViewItem">
-                    <Setter Property="MinHeight" Value="22" />
-                    <Setter Property="Padding" Value="4,0" />
-                    <Setter Property="FontSize" Value="12" />
-                    <Setter Property="FontFamily" Value="Consolas" />
-                  </Style>
-                </ListView.ItemContainerStyle>
-              </ListView>
-            </StackPanel>
-          </Expander>
-
-          <!-- 库 -->
-          <Expander Header="开局库 / 棋谱库 / 局面" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="8" Padding="0,8,0,2">
-              <TextBlock Text="开局库" FontSize="12" FontWeight="SemiBold" />
-              <TextBlock x:Name="BookInfo" Text="0 个局面" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="登记本局" Click="BookCommit_Click" Padding="12,6" />
-                <Button Content="清空库" Click="BookClear_Click" Padding="12,6" />
-              </StackPanel>
-              <TextBlock Text="棋谱库" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
-              <TextBox x:Name="RecordTitle" PlaceholderText="棋谱名称" FontSize="12" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="保存" Click="RecordSave_Click" Padding="12,6" />
-                <Button Content="载入" Click="RecordLoad_Click" Padding="12,6" />
-                <Button Content="删除" Click="RecordDelete_Click" Padding="12,6" />
-              </StackPanel>
-              <ListView x:Name="RecordList" SelectionMode="Single" Background="Transparent" BorderThickness="0" MaxHeight="180">
-                <ListView.ItemContainerStyle>
-                  <Style TargetType="ListViewItem">
-                    <Setter Property="MinHeight" Value="24" />
-                    <Setter Property="Padding" Value="8,1" />
-                    <Setter Property="FontSize" Value="12" />
-                  </Style>
-                </ListView.ItemContainerStyle>
-              </ListView>
-              <TextBlock Text="局面存取" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBox x:Name="HashName" PlaceholderText="局面名称" Text="position1" FontSize="12" MinWidth="120" />
-                <Button Content="保存局面" Click="HashSave_Click" Padding="12,6" />
-                <Button Content="载入局面" Click="HashLoad_Click" Padding="12,6" />
-              </StackPanel>
-              <ComboBox x:Name="HashList" PlaceholderText="已保存的局面" HorizontalAlignment="Stretch" FontSize="12" />
-              <TextBlock Text="导入 / 导出" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="导出 SGF" Click="SgfExport_Click" Padding="12,6" />
-                <Button Content="导入 SGF" Click="SgfImport_Click" Padding="12,6" />
-                <Button Content="复制棋谱" Click="CopyMoves_Click" Padding="12,6" />
-              </StackPanel>
-              <TextBox x:Name="ImportBox" PlaceholderText="粘贴 SGF 或 x,y,side 文本后点导入" AcceptsReturn="True"
-                       TextWrapping="Wrap" MinHeight="70" FontSize="12" FontFamily="Consolas" />
-            </StackPanel>
-          </Expander>
-
-          <!-- 设置 -->
-          <Expander Header="设置" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="8" Padding="0,8,0,2">
-              <ToggleSwitch x:Name="ShowCoordSw" Header="坐标" IsOn="True" Toggled="ShowCoord_Toggled" />
-              <ToggleSwitch x:Name="ShowNumSw" Header="手数" IsOn="True" Toggled="ShowNum_Toggled" />
-              <ToggleSwitch x:Name="ShowForbSw" Header="标记禁手点（有禁手规则）" IsOn="True" Toggled="ShowForb_Toggled" />
-              <ToggleSwitch x:Name="ThemeSw" Header="深色主题" IsOn="False" Toggled="Theme_Toggled" />
-              <TextBlock Text="引擎（核显 OpenCL）" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <NumberBox x:Name="ThreadsBox" Header="线程" Value="8" Minimum="1" Maximum="64" SpinButtonPlacementMode="Inline" Width="100" />
-                <NumberBox x:Name="CachePowBox" Header="缓存 2^n" Value="21" Minimum="16" Maximum="24" SpinButtonPlacementMode="Inline" Width="100" />
-                <NumberBox x:Name="BatchBox" Header="批大小" Value="8" Minimum="1" Maximum="64" SpinButtonPlacementMode="Inline" Width="100" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ComboBox x:Name="StyleBox" MinWidth="110">
-                  <ComboBoxItem Content="稳健" />
-                  <ComboBoxItem Content="普通" />
-                  <ComboBoxItem Content="激进" />
-                </ComboBox>
-                <NumberBox x:Name="MaxVisitsBox" Header="每步最多节点(0不限)" Value="0" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Inline" Width="200" />
-              </StackPanel>
-              <Button Content="应用并重启引擎" Click="EngineApply_Click" Padding="12,6" HorizontalAlignment="Left" />
-              <TextBlock x:Name="EngineText" Text="引擎未启动" FontSize="12" TextWrapping="Wrap"
-                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </StackPanel>
-          </Expander>
-
+      <Border Grid.Row="0" Margin="12,12,12,0" CornerRadius="10" Padding="16,11"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <StackPanel Spacing="5">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TurnText" Grid.Column="0" Text="轮到你落子" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock x:Name="ClockText" Grid.Column="1" Text="" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </Grid>
+          <TextBlock x:Name="RuleText" Text="无禁手 · 15 路" FontSize="12"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+          <TextBlock x:Name="BookText" Text="" FontSize="12"
+                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" />
+          <ProgressBar x:Name="ThinkBar" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,3,0,0" />
         </StackPanel>
-      </ScrollViewer>
+      </Border>
 
-      <!-- 底部命令行（仿弈心） -->
-      <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Padding="10,8">
+      <!-- 分析区：铺满剩余空间 -->
+      <Border Grid.Row="1" Margin="12,10,12,10" CornerRadius="10" Padding="14,10"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
+          <Grid Grid.Row="0" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="局面分析" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="黑方胜率" FontSize="11" VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+          </Grid>
+
+          <Grid Grid.Row="1" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" x:Name="WrText" Text="50.0%" FontSize="17" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ProgressBar Grid.Column="1" x:Name="WrBar" Minimum="0" Maximum="100" Value="50" Height="6"
+                         VerticalAlignment="Center" />
+          </Grid>
+
+          <TextBlock Grid.Row="2" x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="11.5"
+                     Margin="0,0,0,6" TextWrapping="Wrap"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+          <Border Grid.Row="3" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="6,4">
+            <ListView x:Name="CandList" SelectionMode="None" Background="Transparent" BorderThickness="0"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto">
+              <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                  <Setter Property="MinHeight" Value="21" />
+                  <Setter Property="Padding" Value="3,0" />
+                  <Setter Property="FontSize" Value="11.5" />
+                  <Setter Property="FontFamily" Value="Consolas" />
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+              </ListView.ItemContainerStyle>
+            </ListView>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- 底部命令行（仿弈心 textcommand） -->
+      <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Padding="12,8,12,10">
         <Grid RowSpacing="6">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -331,12 +210,263 @@
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="GtpBox" Grid.Column="0" PlaceholderText="在此输入 GTP 命令，例如 lz-analyze 20 或 showboard"
-                     FontSize="12" KeyDown="GtpBox_KeyDown" />
-            <Button Grid.Column="1" Content="发送" Click="GtpSend_Click" Padding="12,6" Margin="8,0,0,0" />
+            <TextBox x:Name="GtpBox" Grid.Column="0" PlaceholderText="GTP 命令，如 showboard" FontSize="12" KeyDown="GtpBox_KeyDown" />
+            <Button Grid.Column="1" Content="发送" Click="GtpSend_Click" Padding="12,5" Margin="8,0,0,0" FontSize="12" />
           </Grid>
-          <TextBox x:Name="GtpLog" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="110"
-                   FontSize="11" FontFamily="Consolas" />
+          <TextBox x:Name="GtpLog" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="60" MaxHeight="96" FontSize="11" FontFamily="Consolas" />
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- 抽屉浮层：对局 / 引擎 / 算杀 / 库，右侧滑出 -->
+    <Grid x:Name="DrawerHost" Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="3"
+          Visibility="Collapsed">
+      <Rectangle Fill="#66000000" PointerPressed="DrawerMask_Pressed" />
+      <Border HorizontalAlignment="Right" Width="440" Background="{ThemeResource LayerFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+        <Grid RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" Padding="16,12" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="DrawerTitle" Grid.Column="0" Text="对局" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="关闭" Click="DrawerClose_Click" Padding="12,5" FontSize="12" />
+          </Grid>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Padding="16,12,16,20" Spacing="10">
+
+              <!-- 对局设置 -->
+              <StackPanel x:Name="DrawerGamePanel" Spacing="10">
+                <TextBlock Text="摆子模式" FontSize="12" FontWeight="SemiBold" />
+                <ComboBox x:Name="ModeButtons" SelectedIndex="0" SelectionChanged="ModeButtons_SelectionChanged" HorizontalAlignment="Stretch">
+                  <ComboBoxItem Content="点击棋盘：对局落子" />
+                  <ComboBoxItem Content="点击棋盘：摆黑子" />
+                  <ComboBoxItem Content="点击棋盘：摆白子" />
+                  <ComboBoxItem Content="点击棋盘：清除棋子" />
+                  <ComboBoxItem Content="点击棋盘：屏蔽点（红叉）" />
+                </ComboBox>
+                <Button Content="摆子完成，继续对局" Click="EditDone_Click" HorizontalAlignment="Stretch" />
+
+                <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+
+                <TextBlock Text="执子" FontSize="12" FontWeight="SemiBold" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="0" Content="执黑" Click="HumanBlack_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="1" Content="执白" Click="HumanWhite_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="2" Content="双 AI" Click="HumanBoth_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="3" Content="交换" Click="Swap_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+
+                <TextBlock Text="用时" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
+                <Grid ColumnSpacing="10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="每步" VerticalAlignment="Center" FontSize="12" />
+                  <ComboBox Grid.Column="1" x:Name="PerMoveBox" SelectionChanged="PerMoveBox_SelectionChanged" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="1 秒" />
+                    <ComboBoxItem Content="3 秒" />
+                    <ComboBoxItem Content="5 秒" />
+                    <ComboBoxItem Content="10 秒" />
+                    <ComboBoxItem Content="20 秒" />
+                  </ComboBox>
+                  <TextBlock Grid.Column="2" Text="总用时" VerticalAlignment="Center" FontSize="12" />
+                  <ComboBox Grid.Column="3" x:Name="TotalBox" SelectionChanged="TotalBox_SelectionChanged" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="不限" />
+                    <ComboBoxItem Content="10 分钟" />
+                    <ComboBoxItem Content="20 分钟" />
+                    <ComboBoxItem Content="30 分钟" />
+                  </ComboBox>
+                </Grid>
+
+                <Grid ColumnSpacing="8" Margin="0,4,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="0" Content="求和" Click="Draw_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="1" Content="旋转 90°" Click="Rotate_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <ToggleButton Grid.Column="2" x:Name="FlipBtn" Content="翻转" Click="FlipBtn_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+
+                <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+
+                <TextBlock Text="手数" FontSize="12" FontWeight="SemiBold" />
+                <ListView x:Name="MoveList" SelectionMode="Single" Background="Transparent" BorderThickness="0"
+                          MaxHeight="260" SelectionChanged="MoveList_SelectionChanged">
+                  <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                      <Setter Property="MinHeight" Value="24" />
+                      <Setter Property="Padding" Value="8,1" />
+                      <Setter Property="FontSize" Value="12" />
+                      <Setter Property="FontFamily" Value="Consolas" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                  </ListView.ItemContainerStyle>
+                </ListView>
+              </StackPanel>
+
+              <!-- 引擎设置 -->
+              <StackPanel x:Name="DrawerEnginePanel" Spacing="10">
+                <TextBlock Text="引擎（核显 OpenCL · KataGo 1.12）" FontSize="12" FontWeight="SemiBold" />
+                <Grid ColumnSpacing="10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <NumberBox Grid.Column="0" x:Name="ThreadsBox" Header="线程" Value="8" Minimum="1" Maximum="64" SpinButtonPlacementMode="Inline" />
+                  <NumberBox Grid.Column="1" x:Name="CachePowBox" Header="缓存 2^n" Value="21" Minimum="16" Maximum="24" SpinButtonPlacementMode="Inline" />
+                  <NumberBox Grid.Column="2" x:Name="BatchBox" Header="批大小" Value="8" Minimum="1" Maximum="64" SpinButtonPlacementMode="Inline" />
+                </Grid>
+                <Grid ColumnSpacing="10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <ComboBox Grid.Column="0" x:Name="StyleBox" Header="棋风" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="稳健" />
+                    <ComboBoxItem Content="普通" />
+                    <ComboBoxItem Content="激进" />
+                  </ComboBox>
+                  <NumberBox Grid.Column="1" x:Name="MaxVisitsBox" Header="每步最多节点（0 不限）" Value="0" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Inline" />
+                </Grid>
+                <Button Content="应用并重启引擎" Click="EngineApply_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                <TextBlock x:Name="EngineText" Text="引擎未启动" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+
+                <TextBlock Text="显示" FontSize="12" FontWeight="SemiBold" />
+                <ToggleSwitch x:Name="ShowCoordSw" Header="坐标" IsOn="True" Toggled="ShowCoord_Toggled" />
+                <ToggleSwitch x:Name="ShowNumSw" Header="手数" IsOn="True" Toggled="ShowNum_Toggled" />
+                <ToggleSwitch x:Name="ShowForbSw" Header="标记禁手点" IsOn="True" Toggled="ShowForb_Toggled" />
+                <ToggleSwitch x:Name="ThemeSw" Header="深色主题" IsOn="False" Toggled="Theme_Toggled" />
+              </StackPanel>
+
+              <!-- 算杀 -->
+              <StackPanel x:Name="DrawerSolvePanel" Spacing="10">
+                <TextBlock Text="本地算杀（VCF / VCT，不用引擎）" FontSize="12" FontWeight="SemiBold" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="0" Content="VCF 冲四胜" Click="Vcf_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="1" Content="VCT 威胁胜" Click="Vct_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="2" Content="清除结果" Click="SolveClear_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+                <Grid ColumnSpacing="10">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <NumberBox Grid.Column="0" x:Name="SolveSecBox" Header="时限（秒）" Value="3" Minimum="1" Maximum="120" SpinButtonPlacementMode="Inline" />
+                  <ComboBox Grid.Column="1" x:Name="SolveSideBox" Header="算哪一方" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="当前行棋方" />
+                    <ComboBoxItem Content="黑" />
+                    <ComboBoxItem Content="白" />
+                  </ComboBox>
+                </Grid>
+                <TextBlock x:Name="SolveText" Text="尚未搜索" FontSize="12" TextWrapping="Wrap" />
+                <ListView x:Name="SolveList" SelectionMode="None" Background="Transparent" BorderThickness="0" MaxHeight="420">
+                  <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                      <Setter Property="MinHeight" Value="21" />
+                      <Setter Property="Padding" Value="3,0" />
+                      <Setter Property="FontSize" Value="11.5" />
+                      <Setter Property="FontFamily" Value="Consolas" />
+                    </Style>
+                  </ListView.ItemContainerStyle>
+                </ListView>
+              </StackPanel>
+
+              <!-- 库 -->
+              <StackPanel x:Name="DrawerLibPanel" Spacing="10">
+                <TextBlock Text="开局库" FontSize="12" FontWeight="SemiBold" />
+                <TextBlock x:Name="BookInfo" Text="0 个局面" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="0" Content="登记本局" Click="BookCommit_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="1" Content="清空库" Click="BookClear_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+
+                <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+
+                <TextBlock Text="棋谱库" FontSize="12" FontWeight="SemiBold" />
+                <TextBox x:Name="RecordTitle" PlaceholderText="棋谱名称" FontSize="12" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="0" Content="保存" Click="RecordSave_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="1" Content="载入" Click="RecordLoad_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="2" Content="删除" Click="RecordDelete_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+                <ListView x:Name="RecordList" SelectionMode="Single" Background="Transparent" BorderThickness="0" MaxHeight="200">
+                  <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                      <Setter Property="MinHeight" Value="24" />
+                      <Setter Property="Padding" Value="8,1" />
+                      <Setter Property="FontSize" Value="12" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                  </ListView.ItemContainerStyle>
+                </ListView>
+
+                <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+
+                <TextBlock Text="局面存取" FontSize="12" FontWeight="SemiBold" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox Grid.Column="0" x:Name="HashName" PlaceholderText="局面名称" Text="position1" FontSize="12" />
+                  <Button Grid.Column="1" Content="保存局面" Click="HashSave_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="2" Content="载入局面" Click="HashLoad_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+                <ComboBox x:Name="HashList" PlaceholderText="已保存的局面" HorizontalAlignment="Stretch" FontSize="12" />
+
+                <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
+
+                <TextBlock Text="导入 / 导出" FontSize="12" FontWeight="SemiBold" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="0" Content="导出 SGF" Click="SgfExport_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="1" Content="导入 SGF" Click="SgfImport_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <Button Grid.Column="2" Content="复制棋谱" Click="CopyMoves_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                </Grid>
+                <TextBox x:Name="ImportBox" PlaceholderText="粘贴 SGF 或 x,y,side 文本后点导入" AcceptsReturn="True"
+                         TextWrapping="Wrap" MinHeight="90" FontSize="12" FontFamily="Consolas" />
+              </StackPanel>
+
+            </StackPanel>
+          </ScrollViewer>
         </Grid>
       </Border>
     </Grid>

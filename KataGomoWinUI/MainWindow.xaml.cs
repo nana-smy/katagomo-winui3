@@ -75,7 +75,7 @@ public sealed partial class MainWindow : Window
     private Dictionary<string, List<BookEntry>> _book = LoadBook();
     private List<RecordRec> _records = LoadRecords();
 
-    private bool _busy, _anaOn, _anaRunning, _syncing, _rendering, _renderDirty;
+    private bool _busy, _anaOn = true, _anaRunning, _syncing, _rendering, _renderDirty;
     private int _renderVersion;
     private long _lastAnaUi;
     private int _mode;                       // 0 落子 1 摆黑 2 摆白 3 清除 4 屏蔽
@@ -132,6 +132,24 @@ public sealed partial class MainWindow : Window
     }
 
     // ---------- 新局 ----------
+
+    private void DrawerGame_Click(object sender, RoutedEventArgs e) => OpenDrawer("对局设置", DrawerGamePanel);
+    private void DrawerEngine_Click(object sender, RoutedEventArgs e) => OpenDrawer("引擎设置", DrawerEnginePanel);
+    private void DrawerSolve_Click(object sender, RoutedEventArgs e) => OpenDrawer("算杀", DrawerSolvePanel);
+    private void DrawerLib_Click(object sender, RoutedEventArgs e) => OpenDrawer("库", DrawerLibPanel);
+
+    private void OpenDrawer(string title, FrameworkElement panel)
+    {
+        DrawerTitle.Text = title;
+        DrawerGamePanel.Visibility = panel == DrawerGamePanel ? Visibility.Visible : Visibility.Collapsed;
+        DrawerEnginePanel.Visibility = panel == DrawerEnginePanel ? Visibility.Visible : Visibility.Collapsed;
+        DrawerSolvePanel.Visibility = panel == DrawerSolvePanel ? Visibility.Visible : Visibility.Collapsed;
+        DrawerLibPanel.Visibility = panel == DrawerLibPanel ? Visibility.Visible : Visibility.Collapsed;
+        DrawerHost.Visibility = Visibility.Visible;
+    }
+
+    private void DrawerClose_Click(object sender, RoutedEventArgs e) => DrawerHost.Visibility = Visibility.Collapsed;
+    private void DrawerMask_Pressed(object sender, PointerRoutedEventArgs e) => DrawerHost.Visibility = Visibility.Collapsed;
 
     private void NewGame_Click(object sender, RoutedEventArgs e) => _ = ShowNewGameDialogAsync();
 
@@ -247,11 +265,13 @@ public sealed partial class MainWindow : Window
         UpdateStatus();
         try
         {
-            await SetAnalysisAsync(false);
+            await _engine.StopAnalysisAsync();
             await _engine.StartAsync(_game.Size, _game.Rule);
             if (!_engine.Running) { Flash("引擎没有启动，看设置页"); return; }
             int countAtStart = _game.Moves.Count;
-            await _engine.PositionAsync(_game.Size, _game.Moves);
+            var tPos = Stopwatch.StartNew();
+            await _engine.PositionIncrementalAsync(_game.Size, _game.Moves);
+            long posMs = tPos.ElapsedMilliseconds;
             int side = _game.Side;
             var sw = Stopwatch.StartNew();
             var rep = await _engine.GenMoveAsync(side, _settings.PerMoveMs / 1000.0);
@@ -273,11 +293,12 @@ public sealed partial class MainWindow : Window
             }
             if (_game.Moves.Count != countAtStart) return;
             long ms = sw.ElapsedMilliseconds;
+            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count}");
             var err = _game.Apply(x, y);
             if (err != null) return;
             _game.Moves[^1].Ms = ms;
-            var vm = Regex.Match(_engine.LastGenInfo, @"\bvisits\s+(\d+)");
-            string vis = vm.Success ? int.Parse(vm.Groups[1].Value).ToString("N0") : "?";
+            int anaVisits = _engine.Ana.Visits;
+            string vis = anaVisits > 0 ? anaVisits.ToString("N0") : "?";
             App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
             _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒 · {vis} 节点";
             DispatcherQueue.TryEnqueue(UpdateStatus);
@@ -298,6 +319,7 @@ public sealed partial class MainWindow : Window
             }
         }
         finally { _busy = false; UpdateStatus(); }
+        if (_anaOn && !_game.Over) _ = RunAnalysisAsync();
     }
 
     private void Ai_Click(object sender, RoutedEventArgs e) => _ = AiMoveAsync();
@@ -476,7 +498,7 @@ public sealed partial class MainWindow : Window
     {
         if (!_anaOn) return;
         long now = DateTime.UtcNow.Ticks;
-        if (now - _lastAnaUi < TimeSpan.FromMilliseconds(120).Ticks) return;
+        if (now - _lastAnaUi < TimeSpan.FromMilliseconds(400).Ticks) return;
         _lastAnaUi = now;
         var a = _engine.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;

@@ -44,6 +44,10 @@ public class GtpEngine
     private Process? _proc;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentQueue<string> _lines = new();
+    private readonly SemaphoreSlim _lineSignal = new(0, int.MaxValue);
+    private int _timeSec = -1;
+    private List<string> _posTags;
+    private int _posSize = -1;
     private string _key = "";
     private Analysis _ana = new();
     private readonly object _anaLock = new();
@@ -153,6 +157,9 @@ public class GtpEngine
         _proc = proc;
         _key = key;
         _lines.Clear();
+        _posTags = null;
+        _posSize = -1;
+        _timeSec = -1;
         lock (_anaLock) _ana = new Analysis();
 
         _ = Task.Run(() => ReadStdoutAsync(proc));
@@ -189,12 +196,14 @@ public class GtpEngine
                 if (line.Length == 0) continue;
                 if (line.StartsWith("info ")) { ParseInfo(line); continue; }
                 _lines.Enqueue(line);
+                _lineSignal.Release();
             }
         }
         catch { }
         finally
         {
             _lines.Enqueue("? engine closed");
+            _lineSignal.Release();
         }
     }
 
@@ -272,6 +281,7 @@ public class GtpEngine
         if (_proc == null) return "? engine not started";
         var proc = _proc;
         while (_lines.TryDequeue(out _)) { }
+        while (_lineSignal.Wait(0)) { }
 
         await _gate.WaitAsync();
         try
@@ -283,15 +293,19 @@ public class GtpEngine
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
             while (DateTime.UtcNow < deadline)
             {
+                bool got = false;
                 while (_lines.TryDequeue(out var line))
                 {
+                    got = true;
                     var t = line.Trim();
                     if (cmd.StartsWith("genmove") && t.StartsWith("info")) LastGenInfo = t;
                     if (t.StartsWith("=")) return t.TrimStart('=', ' ').Trim();
                     if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
                 }
                 if (proc.HasExited) return "? engine exited";
-                await Task.Delay(25);
+                int remain = (int)Math.Min(300, (deadline - DateTime.UtcNow).TotalMilliseconds);
+                if (remain <= 0) break;
+                try { await _lineSignal.WaitAsync(remain); } catch { await Task.Delay(remain); }
             }
             return "? timeout: " + cmd;
         }
@@ -305,34 +319,61 @@ public class GtpEngine
         }
     }
 
-    /// <summary>把局面摆进引擎（clear_board 后逐手 play）。</summary>
+    /// <summary>增量摆局：只把新增的几手 play 进去；局面回退或换棋盘大小时才 clear_board 重放。</summary>
+    public async Task PositionIncrementalAsync(int size, IEnumerable<MoveRec> moves)
+    {
+        var tags = new List<string>();
+        foreach (var m in moves) tags.Add(GtpPoint(m.X, m.Y, size));
+        int common = 0;
+        if (_posTags != null && _posSize == size && _posTags.Count <= tags.Count)
+        {
+            while (common < _posTags.Count && _posTags[common] == tags[common]) common++;
+            if (common < _posTags.Count) common = -1;
+        }
+        else if (_posTags != null && _posSize == size && _posTags.Count > tags.Count)
+        {
+            common = -1;
+        }
+        if (common < 0)
+        {
+            await CmdAsync("clear_board");
+            if (size != 15 && size != 20) await CmdAsync($"boardsize {size}");
+            await CmdAsync("komi 0");
+            common = 0;
+        }
+        for (int i = common; i < tags.Count; i++)
+            await CmdAsync($"play {(i % 2 == 0 ? "b" : "w")} {tags[i]}");
+        _posTags = tags;
+        _posSize = size;
+    }
+
+    /// <summary>强制重摆：清空缓存后走增量路径（= clear_board + 全量 play）。</summary>
     public async Task PositionAsync(int size, IEnumerable<MoveRec> moves)
     {
-        await CmdAsync("clear_board");
-        if (size != 15 && size != 20) await CmdAsync($"boardsize {size}");
-        await CmdAsync("komi 0");
-        int i = 0;
-        foreach (var m in moves)
-        {
-            string side = (i++ % 2 == 0) ? "b" : "w";
-            await CmdAsync($"play {side} {GtpPoint(m.X, m.Y, size)}");
-        }
+        _posTags = null;
+        _posSize = -1;
+        await PositionIncrementalAsync(size, moves);
     }
 
     public async Task<string> GenMoveAsync(int side, double sec)
     {
         if (sec < 1) sec = 1;
-        await CmdAsync($"time_settings 0 {sec:0} 1");
+        int secInt = (int)Math.Round(sec);
+        if (secInt != _timeSec) { await CmdAsync($"time_settings 0 {secInt} 1"); _timeSec = secInt; }
         LastGenInfo = "";
         return await CmdAsync("genmove " + (side == 1 ? "b" : "w"), (int)((sec + 90) * 1000));
     }
 
-    public Task<string> StartAnalysisAsync(int intervalMs) => CmdAsync($"kata-analyze interval {intervalMs}");
+    public Task<string> StartAnalysisAsync(int intervalMs)
+    {
+        int centi = Math.Clamp(intervalMs / 10, 5, 100);
+        return CmdAsync($"kata-analyze {centi} maxmoves 12");
+    }
 
     public async Task StopAnalysisAsync()
     {
         if (!Running) return;
-        await CmdAsync("stop", 2500);
+        await CmdAsync("version", 1200);
         lock (_anaLock) _ana.Busy = false;
     }
 
