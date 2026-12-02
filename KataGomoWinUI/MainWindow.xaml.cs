@@ -479,10 +479,12 @@ public sealed partial class MainWindow : Window
         WrBar.Value = blackWr * 100;
         WrText.Text = $"{blackWr * 100:0.0}%";
         _candItems.Clear();
+        int ci = 0;
         foreach (var m in a.Moves.Take(12))
         {
+            ci++;
             double wr = side == 1 ? m.Winrate : 1 - m.Winrate;
-            _candItems.Add($"{m.Move,-4} {wr * 100,5:0.0}%  {m.Visits,6}  {string.Join(" ", m.PV.Take(6))}");
+            _candItems.Add($"{ci,2}. {m.Move,-4} 胜率{wr * 100,5:0.0}% 访问{m.Visits,6}  {string.Join(" ", m.PV.Take(8))}");
         }
         Redraw();
     }
@@ -582,6 +584,11 @@ public sealed partial class MainWindow : Window
         _engine.Stop();
         await StartEngineAsync();
         if (_anaOn) await RunAnalysisAsync();
+    }
+
+    private void GtpBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter) { GtpSend_Click(sender, e); e.Handled = true; }
     }
 
     private async void GtpSend_Click(object sender, RoutedEventArgs e)
