@@ -867,7 +867,7 @@ public sealed partial class MainWindow : Window
             ThinkBar.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
         }
         RuleText.Text = $"{RuleName(_game.Rule)} · {_game.Size} 路 · 第 {_game.Moves.Count} 手 · 每步 {_settings.PerMoveMs / 1000.0:0}s";
-        ClockText.Text = _settings.TotalMs > 0 ? $"剩余  黑 {Time(_game.BlackLeft)}   白 {Time(_game.WhiteLeft)}" : "") + (string.IsNullOrEmpty(_lastAiText) ? "" : "   ·   " + _lastAiText);
+        ClockText.Text = (_settings.TotalMs > 0 ? $"剩余  黑 {Time(_game.BlackLeft)}   白 {Time(_game.WhiteLeft)}" : "") + (string.IsNullOrEmpty(_lastAiText) ? "" : "   ·   " + _lastAiText);
         _syncing = true;
         PlySlider.Maximum = _game.Moves.Count;
         PlySlider.Value = _game.ViewCount;
