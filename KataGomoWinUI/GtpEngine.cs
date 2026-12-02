@@ -291,12 +291,13 @@ public class GtpEngine
     {
         if (_proc == null) return "? engine not started";
         var proc = _proc;
-        while (_lines.TryDequeue(out _)) { }
-        while (_lineSignal.Wait(0)) { }
-
         await _gate.WaitAsync();
         try
         {
+            // 只有真正独占引擎时才丢弃残留回复；拿锁前清空会吃掉别的命令仍在等的回复，
+            // 那条命令便一直等到超时，并把它占用的锁拖住（表现为整步卡一分钟）。
+            while (_lines.TryDequeue(out _)) { }
+            while (_lineSignal.Wait(0)) { }
             await proc.StandardInput.WriteLineAsync(cmd);
             await proc.StandardInput.FlushAsync();
             var t0 = DateTime.UtcNow;

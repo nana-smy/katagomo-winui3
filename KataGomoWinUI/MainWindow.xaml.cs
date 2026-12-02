@@ -245,7 +245,6 @@ public sealed partial class MainWindow : Window
         var err = _game.Apply(x, y);
         if (err != null) { Flash(err); return; }
         RecordBookResult();
-        _ = _engine.CmdAsync("play " + (side == 1 ? "black " : "white ") + GtpEngine.GtpPoint(x, y, _game.Size));
         RefreshAll();
         if (!_game.Over && _game.Human != 0) await AiMoveAsync();
     }
