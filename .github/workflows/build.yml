@@ -23,7 +23,7 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
-          dotnet publish KataGomoWinUI/KataGomoWinUI.csproj -c Release -r win-x64 -o out -p:UseXamlCompilerExecutable=false *>&1 | Tee-Object -FilePath build.log
+          dotnet publish KataGomoWinUI/KataGomoWinUI.csproj -c Release -r win-x64 -o out *>&1 | Tee-Object -FilePath build.log
           "exitcode=$LASTEXITCODE" | Out-File -Append build.log
           exit 0
 
