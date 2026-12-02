@@ -27,6 +27,25 @@ jobs:
           "exitcode=$LASTEXITCODE" | Out-File -Append build.log
           exit 0
 
+      - name: Xaml compiler diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          $objs = Get-ChildItem -Path KataGomoWinUI/obj -Recurse -Filter input.json -ErrorAction SilentlyContinue
+          foreach ($i in $objs) {
+            "--- input.json: $($i.FullName)" | Out-File -Append build.log
+            $outp = $i.FullName -replace 'input.json$', 'output.json'
+            $exe = Get-ChildItem -Path "$env:USERPROFILE/.nuget/packages/microsoft.windowsappsdk" -Recurse -Filter XamlCompiler.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($exe) {
+              "--- running $($exe.FullName)" | Out-File -Append build.log
+              & $exe.FullName $i.FullName ($outp + '.diag.json') *>&1 | Out-File -Append build.log
+              "xamlcompiler exit=$LASTEXITCODE" | Out-File -Append build.log
+            }
+            if (Test-Path $outp) { "--- output.json" | Out-File -Append build.log; Get-Content $outp | Select-Object -First 80 | Out-File -Append build.log }
+            $g = Get-ChildItem -Path $i.DirectoryName -Recurse -Filter *.g.cs -ErrorAction SilentlyContinue | Select-Object -First 3
+            foreach ($f in $g) { "--- generated: $($f.FullName) ($($f.Length) bytes)" | Out-File -Append build.log }
+          }
+
       - name: Pack
         if: always()
         shell: pwsh
