@@ -48,6 +48,7 @@ public class GtpEngine
     private int _timeSec = -1;
     private List<string> _posTags;
     private int _posSize = -1;
+    private readonly object _posLock = new();
     private string _key = "";
     private Analysis _ana = new();
     private readonly object _anaLock = new();
@@ -340,12 +341,14 @@ public class GtpEngine
         var tags = new List<string>();
         foreach (var m in moves) tags.Add(GtpPoint(m.X, m.Y, size));
         int common = 0;
-        if (_posTags != null && _posSize == size && _posTags.Count <= tags.Count)
+        List<string>? known;
+        lock (_posLock) { known = _posTags; }
+        if (known != null && _posSize == size && known.Count <= tags.Count)
         {
-            while (common < _posTags.Count && _posTags[common] == tags[common]) common++;
-            if (common < _posTags.Count) common = -1;
+            while (common < known.Count && known[common] == tags[common]) common++;
+            if (common < known.Count) common = -1;
         }
-        else if (_posTags != null && _posSize == size && _posTags.Count > tags.Count)
+        else if (known != null && _posSize == size && known.Count > tags.Count)
         {
             common = -1;
         }
@@ -357,17 +360,33 @@ public class GtpEngine
             common = 0;
         }
         for (int i = common; i < tags.Count; i++)
-            await CmdAsync($"play {(i % 2 == 0 ? "b" : "w")} {tags[i]}", 20_000);
-        _posTags = tags;
-        _posSize = size;
+        {
+            var r = await CmdAsync($"play {(i % 2 == 0 ? "b" : "w")} {tags[i]}", 20_000);
+            if (r.StartsWith("?"))
+            {
+                // 缓存与引擎局面不一致：整体重摆一次
+                await CmdAsync("clear_board", 20_000);
+                if (size != 15 && size != 20) await CmdAsync($"boardsize {size}", 20_000);
+                await CmdAsync("komi 0", 20_000);
+                for (int j = 0; j < tags.Count; j++)
+                    await CmdAsync($"play {(j % 2 == 0 ? "b" : "w")} {tags[j]}", 20_000);
+                break;
+            }
+        }
+        lock (_posLock) { _posTags = tags; _posSize = size; }
     }
 
     /// <summary>强制重摆：清空缓存后走增量路径（= clear_board + 全量 play）。</summary>
     public async Task PositionAsync(int size, IEnumerable<MoveRec> moves)
     {
-        _posTags = null;
-        _posSize = -1;
+        lock (_posLock) { _posTags = null; _posSize = -1; }
         await PositionIncrementalAsync(size, moves);
+    }
+
+    /// <summary>记录引擎自己刚落下的一手（genmove 会改变引擎内部局面，增量缓存必须跟上）。</summary>
+    public void NotePlayed(int x, int y, int size)
+    {
+        lock (_posLock) { if (_posTags != null && _posSize == size) _posTags.Add(GtpPoint(x, y, size)); }
     }
 
     public async Task<string> GenMoveAsync(int side, double sec)

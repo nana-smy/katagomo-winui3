@@ -308,6 +308,7 @@ public sealed partial class MainWindow : Window
             App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count} total={swAll.ElapsedMilliseconds}ms v42b");
             var err = _game.Apply(x, y);
             if (err != null) return;
+            _engine.NotePlayed(x, y, _game.Size);   // genmove 已改变引擎局面，缓存同步
             _game.Moves[^1].Ms = ms;
             int anaVisits = _engine.Ana.Visits;
             string vis = anaVisits > 0 ? anaVisits.ToString("N0") : "?";
