@@ -132,6 +132,8 @@ public sealed partial class MainWindow : Window
     {
         await _engine.StartAsync(_game.Size, _game.Rule);
         EngineText.Text = _engine.Note;
+        _anaPosKey = "";                       // 就绪后重新分析当前局面
+        if (_anaOn && !_busy && !_game.Over) _ = RunAnalysisAsync();
     }
 
     // ---------- 新局 ----------
@@ -270,9 +272,12 @@ public sealed partial class MainWindow : Window
         UpdateStatus();
         try
         {
-            await _engine.StopAnalysisAsync();
-            await _engine.StartAsync(_game.Size, _game.Rule);
-            if (!_engine.Running) { Flash("引擎没有启动，看设置页"); return; }
+            if (!_engine.Running)
+            {
+                _ = StartEngineAsync();
+                Flash("引擎还在初始化，就绪后再点一次 AI 走");
+                return;
+            }
             int countAtStart = _game.Moves.Count;
             var tPos = Stopwatch.StartNew();
             await _engine.PositionIncrementalAsync(_game.Size, _game.Moves);
@@ -492,10 +497,9 @@ public sealed partial class MainWindow : Window
         {
             string key = $"{_game.Size}|{_game.ViewCount}|{string.Join(",", _game.Moves.Take(_game.ViewCount).Select(m => m.X + "," + m.Y))}";
             if (_anaPosKey == key && _engine.Running) return;
+            if (!_engine.Running) { _anaPosKey = ""; AnaHead.Text = "引擎初始化中…"; return; }
             _anaPosKey = key;
             await _engine.StopAnalysisAsync();
-            await _engine.StartAsync(_game.Size, _game.Rule);
-            if (!_engine.Running) { AnaHead.Text = "引擎未启动"; _anaPosKey = ""; return; }
             await _engine.PositionIncrementalAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
             var r = await _engine.StartAnalysisAsync(150);
             App.Log("analysis start -> " + (r.Length == 0 ? "sent" : r));
