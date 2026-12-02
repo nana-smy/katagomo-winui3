@@ -11,7 +11,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        UnhandledException += (_, e) => Log("xaml: " + e.Exception);
+        UnhandledException += (_, e) => { Log("xaml: " + e.Exception); e.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("clr: " + e.ExceptionObject);
     }
 
@@ -37,5 +37,6 @@ public partial class App : Application
             Log("launch failed: " + ex);
             throw;
         }
+        Log("launched, base dir " + AppContext.BaseDirectory);
     }
 }

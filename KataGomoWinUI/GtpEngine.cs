@@ -1,23 +1,62 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace KataGomoWinUI;
 
-/// <summary>最小 GTP 会话：启一个 KataGo OpenCL 进程，按行收发，单条命令串行。</summary>
+public class EngineCfg
+{
+    public int Threads { get; set; } = 8;
+    public int CachePow { get; set; } = 21;
+    public int Batch { get; set; } = 8;
+    public int MaxVisits { get; set; }
+    public string Style { get; set; } = "normal";
+}
+
+public class MoveInfo
+{
+    public string Move = "";
+    public int Visits;
+    public double Winrate, Score;
+    public List<string> PV = new();
+    public override string ToString() => Move;
+}
+
+public class Analysis
+{
+    public int Visits;
+    public double Winrate, Score;   // 引擎视角（当前行棋方）
+    public List<MoveInfo> Moves = new();
+    public bool Busy;
+    public long At;
+}
+
+/// <summary>GTP 会话：KataGomo OpenCL 进程，按行收发，单条命令串行，分析 info 行异步解析。</summary>
 public class GtpEngine
 {
-    private Process? _proc;
-    private readonly ConcurrentQueue<string> _lines = new();
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    public const string Letters = "ABCDEFGHJKLMNOPQRST";
 
+    private Process? _proc;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly ConcurrentQueue<string> _lines = new();
+    private string _key = "";
+    private Analysis _ana = new();
+    private readonly object _anaLock = new();
+
+    public EngineCfg Cfg { get; set; } = new();
     public string Note { get; private set; } = "";
     public event Action<string>? NoteChanged;
+    public event Action? AnalysisChanged;
+    public string LastError { get; private set; } = "";
 
     public bool Running => _proc is { HasExited: false };
+    public Analysis Ana { get { lock (_anaLock) return _ana; } }
+    public static string KataGomoDir => Path.Combine(AppContext.BaseDirectory, "katagomo");
 
     private void SetNote(string s)
     {
@@ -25,33 +64,64 @@ public class GtpEngine
         NoteChanged?.Invoke(s);
     }
 
-    public static string KataGomoDir => Path.Combine(AppContext.BaseDirectory, "katagomo");
+    private static string RuleName(RuleKind r) => r switch
+    {
+        RuleKind.Standard => "STANDARD",
+        RuleKind.Renju => "RENJU",
+        _ => "FREESTYLE",
+    };
 
+    public static string GtpPoint(int x, int y, int size) => x < 0 || y < 0 || x >= size || x >= Letters.Length ? "" : Letters[x].ToString() + (size - y);
+
+    public static (int x, int y)? ParseGtpPoint(string s, int size)
+    {
+        s = s.Trim().TrimStart('=').Trim();
+        if (s.Length == 0 || s.Equals("pass", StringComparison.OrdinalIgnoreCase) || s.Equals("resign", StringComparison.OrdinalIgnoreCase)) return null;
+        int col = -1, i = 0;
+        for (; i < s.Length; i++)
+        {
+            char c = char.ToUpperInvariant(s[i]);
+            int idx = Letters.IndexOf(c);
+            if (idx < 0) break;
+            col = idx;
+        }
+        if (col < 0) return null;
+        if (!int.TryParse(s[i..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int row)) return null;
+        int y = size - row;
+        return y < 0 || y >= size ? null : (col, y);
+    }
+
+    /// <summary>启动引擎；同一尺寸/规则/参数下已运行则直接复用。</summary>
     public async Task StartAsync(int size, RuleKind rule)
     {
-        Stop();
         var dir = KataGomoDir;
-        var exe = Path.Combine(dir, "engine", size <= 15 ? "gom15x_opencl.exe" : "gom20x_opencl.exe");
-        var cfg = Path.Combine(dir, "engine.cfg");
-        var weight = Path.Combine(dir, "weights", "tworule_20x_b18.bin.gz");
+        string exe = Path.Combine(dir, "engine", size <= 15 ? "gom15x_opencl.exe" : "gom20x_opencl.exe");
+        string cfg = Path.Combine(dir, "engine.cfg");
+        string weight = Path.Combine(dir, "weights", "tworule_20x_b18.bin.gz");
+        string key = $"{exe}|{size}|{RuleName(rule)}|{Cfg.Threads}|{Cfg.CachePow}|{Cfg.Batch}|{Cfg.Style}|{Cfg.MaxVisits}";
+
+        if (Running && _key == key) return;
+        Stop();
 
         if (!File.Exists(exe))
         {
-            SetNote("找不到引擎：" + exe + "\n把 Go 版包里的 katagomo 目录整个拷到程序旁边即可。");
+            SetNote("找不到引擎 " + exe + " —— 把 Go 版的 katagomo 目录整个拷到程序旁边。");
+            LastError = "engine missing";
             return;
         }
 
-        var ruleName = rule switch
-        {
-            RuleKind.Standard => "STANDARD",
-            RuleKind.Renju => "RENJU",
-            _ => "FREESTYLE",
-        };
+        var over = new List<string> { "basicRule=" + RuleName(rule) };
+        if (Cfg.Threads > 0) over.Add($"numSearchThreads={Cfg.Threads}");
+        if (Cfg.CachePow > 0) over.Add($"nnCacheSizePowerOfTwo={Cfg.CachePow}");
+        if (Cfg.Batch > 0) over.Add($"nnMaxBatchSize={Cfg.Batch}");
+        if (Cfg.Style == "solid") over.AddRange(new[] { "cpuctExploration=0.45", "rootPolicyTemperature=1.0" });
+        else if (Cfg.Style == "sharp") over.AddRange(new[] { "cpuctExploration=0.95", "rootPolicyTemperature=1.6" });
+        if (Cfg.MaxVisits > 0) over.Add($"maxVisits={Cfg.MaxVisits}");
 
         var psi = new ProcessStartInfo
         {
             FileName = exe,
-            Arguments = $"gtp -config \"{cfg}\" -model \"{weight}\" -override-config basicRule={ruleName},numSearchThreads={Math.Max(1, Environment.ProcessorCount - 1)}",
+            Arguments = $"gtp -config \"{cfg}\" -model \"{weight}\" -override-config {string.Join(",", over)}",
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -59,45 +129,144 @@ public class GtpEngine
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-
-        _proc = new Process { StartInfo = psi };
-        _proc.OutputDataReceived += (_, e) => { if (e.Data != null) _lines.Enqueue(e.Data); };
-        _proc.ErrorDataReceived += (_, e) => { if (e.Data != null) _lines.Enqueue(e.Data); };
-
+        var proc = new Process { StartInfo = psi };
         try
         {
-            _proc.Start();
+            proc.Start();
         }
         catch (Exception ex)
         {
             SetNote("引擎启动失败：" + ex.Message);
-            _proc = null;
+            LastError = ex.Message;
             return;
         }
+        _proc = proc;
+        _key = key;
+        _lines.Clear();
+        lock (_anaLock) _ana = new Analysis();
 
-        _proc.BeginOutputReadLine();
-        _proc.BeginErrorReadLine();
-        SetNote("引擎启动中：首次 OpenCL 调优 1-3 分钟（只做一次），这段时间不发命令…");
+        _ = Task.Run(() => ReadStdoutAsync(proc));
+        _ = Task.Run(() => ReadStderrAsync(proc));
 
-        var name = await CmdAsync("name", 360_000);
+        SetNote("引擎启动中：首次 OpenCL 调优 1-3 分钟（只做一次）…");
+        var sw = Stopwatch.StartNew();
+        var nameTask = CmdAsync("name", 360_000);
+        while (!nameTask.IsCompleted)
+        {
+            await Task.WhenAny(nameTask, Task.Delay(10_000));
+            if (!nameTask.IsCompleted)
+                SetNote($"引擎初始化中… 已等 {sw.Elapsed.Seconds} 秒（首次调优可能 1-3 分钟，别关窗口）");
+        }
+        string name = await nameTask;
         if (name.StartsWith("?"))
         {
-            SetNote("引擎没有应答（" + name + "），看 katagomo/engine 目录是否完整。");
+            SetNote("引擎没有应答（" + name + "），看 engine_stderr.log。");
+            LastError = name;
             return;
         }
-        SetNote("引擎就绪：" + name);
+        SetNote("引擎就绪 · " + RuleName(rule) + " · " + Cfg.Threads + " 线程");
+    }
+
+    private async Task ReadStdoutAsync(Process proc)
+    {
+        try
+        {
+            while (!proc.HasExited)
+            {
+                var line = await proc.StandardOutput.ReadLineAsync();
+                if (line == null) break;
+                line = line.Trim();
+                if (line.Length == 0) continue;
+                if (line.StartsWith("info ")) { ParseInfo(line); continue; }
+                _lines.Enqueue(line);
+            }
+        }
+        catch { }
+        finally
+        {
+            _lines.Enqueue("? engine closed");
+        }
+    }
+
+    private async Task ReadStderrAsync(Process proc)
+    {
+        try
+        {
+            using var w = new StreamWriter(Path.Combine(AppContext.BaseDirectory, "engine_stderr.log"), append: true) { AutoFlush = true };
+            while (!proc.HasExited)
+            {
+                var line = await proc.StandardError.ReadLineAsync();
+                if (line == null) break;
+                w.WriteLine(DateTime.Now.ToString("HH:mm:ss ") + line);
+            }
+        }
+        catch { }
+    }
+
+    private void ParseInfo(string line)
+    {
+        var a = new Analysis { At = DateTime.UtcNow.Ticks, Busy = true };
+        MoveInfo? cur = null;
+        bool inPV = false;
+        var f = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 1; i < f.Length; i++)
+        {
+            switch (f[i])
+            {
+                case "move":
+                    if (i + 1 < f.Length)
+                    {
+                        cur = new MoveInfo { Move = f[i + 1] };
+                        a.Moves.Add(cur);
+                        inPV = false;
+                        i++;
+                    }
+                    break;
+                case "visits":
+                    if (i + 1 < f.Length && int.TryParse(f[i + 1], out int v))
+                    {
+                        if (cur == null) a.Visits = v; else cur.Visits = v;
+                        i++;
+                    }
+                    break;
+                case "winrate":
+                    if (i + 1 < f.Length && double.TryParse(f[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out double wr))
+                    {
+                        if (cur == null) a.Winrate = wr; else cur.Winrate = wr;
+                        i++;
+                    }
+                    break;
+                case "scoreMean":
+                    if (i + 1 < f.Length && double.TryParse(f[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out double sc))
+                    {
+                        if (cur == null) a.Score = sc; else cur.Score = sc;
+                        i++;
+                    }
+                    break;
+                case "pv":
+                    inPV = true;
+                    break;
+                default:
+                    if (inPV && cur != null && f[i].Length >= 2 && f[i][0] is >= 'A' and <= 'T') cur.PV.Add(f[i]);
+                    break;
+            }
+        }
+        lock (_anaLock) _ana = a;
+        AnalysisChanged?.Invoke();
     }
 
     public async Task<string> CmdAsync(string cmd, int timeoutMs = 60_000)
     {
         if (_proc == null) return "? engine not started";
+        var proc = _proc;
         while (_lines.TryDequeue(out _)) { }
 
         await _gate.WaitAsync();
         try
         {
-            await _proc.StandardInput.WriteLineAsync(cmd);
-            await _proc.StandardInput.FlushAsync();
+            await proc.StandardInput.WriteLineAsync(cmd);
+            await proc.StandardInput.FlushAsync();
+            if (cmd.StartsWith("kata-analyze")) return "";   // 分析命令不等回复，靠 info 行驱动
 
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
             while (DateTime.UtcNow < deadline)
@@ -108,10 +277,10 @@ public class GtpEngine
                     if (t.StartsWith("=")) return t.TrimStart('=', ' ').Trim();
                     if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
                 }
-                if (_proc.HasExited) return "? engine exited";
-                await Task.Delay(40);
+                if (proc.HasExited) return "? engine exited";
+                await Task.Delay(25);
             }
-            return "? timeout";
+            return "? timeout: " + cmd;
         }
         catch (Exception ex)
         {
@@ -123,11 +292,34 @@ public class GtpEngine
         }
     }
 
-    public async Task NewGameAsync(int size, RuleKind rule)
+    /// <summary>把局面摆进引擎（clear_board 后逐手 play）。</summary>
+    public async Task PositionAsync(int size, IEnumerable<MoveRec> moves)
     {
-        await CmdAsync($"boardsize {size}");
         await CmdAsync("clear_board");
-        SetNote($"新局：{size} 路 · {rule}");
+        if (size != 15 && size != 20) await CmdAsync($"boardsize {size}");
+        await CmdAsync("komi 0");
+        int i = 0;
+        foreach (var m in moves)
+        {
+            string side = (i++ % 2 == 0) ? "b" : "w";
+            await CmdAsync($"play {side} {GtpPoint(m.X, m.Y, size)}");
+        }
+    }
+
+    public async Task<string> GenMoveAsync(int side, double sec)
+    {
+        if (sec < 1) sec = 1;
+        await CmdAsync($"time_settings 0 {sec:0} 1");
+        return await CmdAsync("genmove " + (side == 1 ? "b" : "w"), (int)((sec + 90) * 1000));
+    }
+
+    public Task<string> StartAnalysisAsync(int intervalMs) => CmdAsync($"kata-analyze interval {intervalMs}");
+
+    public async Task StopAnalysisAsync()
+    {
+        if (!Running) return;
+        await CmdAsync("stop", 2500);
+        lock (_anaLock) _ana.Busy = false;
     }
 
     public void Stop()
@@ -136,9 +328,8 @@ public class GtpEngine
         {
             if (_proc is { HasExited: false })
             {
-                _proc.StandardInput.WriteLine("quit");
-                _proc.StandardInput.Flush();
-                if (!_proc.WaitForExit(3000)) _proc.Kill();
+                try { _proc.StandardInput.WriteLine("quit"); _proc.StandardInput.Flush(); } catch { }
+                if (!_proc.WaitForExit(2000)) _proc.Kill();
             }
         }
         catch { }
@@ -146,6 +337,7 @@ public class GtpEngine
         {
             _proc?.Dispose();
             _proc = null;
+            _key = "";
         }
     }
 }
