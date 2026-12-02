@@ -25,7 +25,6 @@ public sealed partial class MainWindow : Window
     private string _result = "";
 
     private double _cell, _ox, _oy;
-    private int _bmpW, _bmpH;
 
     public MainWindow()
     {
@@ -207,7 +206,7 @@ public sealed partial class MainWindow : Window
 
     private int NextSide() => _board.History.Count % 2 == 0 ? 1 : 2;
 
-    private string GtpPoint(int x, int y) => Letters[x] + (y + 1);
+    private string GtpPoint(int x, int y) => Letters[x].ToString() + (y + 1);
 
     private (int x, int y)? ParseGtpPoint(string s)
     {
@@ -274,7 +273,6 @@ public sealed partial class MainWindow : Window
             last?.X ?? -1, last?.Y ?? -1);
         _cell /= scale; _ox /= scale; _oy /= scale;
         BoardImage.Source = bmp;
-        _bmpW = pw; _bmpH = ph;
     }
 
     private void AddMoveItem(int side, int x, int y)

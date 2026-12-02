@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.UI;
 
@@ -26,7 +27,6 @@ public static class BoardRenderer
         oy = (H - boardSide) / 2;
 
         var bmp = new WriteableBitmap(W, H);
-        using var s = bmp.PixelBuffer.AsStream();
         var buf = new byte[W * H * 4];
 
         // 木纹：横向年轮 + 纵向纹理 + 噪声
@@ -80,7 +80,7 @@ public static class BoardRenderer
             Ring(buf, W, H, ox + lastX * cell, oy + lastY * cell, d * 0.52,
                 Color.FromArgb(255, 255, 200, 96), Math.Max(1.5, cell * 0.05));
 
-        s.Write(buf, 0, buf.Length);
+        using (var s = bmp.PixelBuffer.AsStream()) s.Write(buf, 0, buf.Length);
         return bmp;
     }
 
