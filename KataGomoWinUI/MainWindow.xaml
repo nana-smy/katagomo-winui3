@@ -135,7 +135,6 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                   <Button Content="平衡点" Click="Balance_Click" Padding="10,4" FontSize="12" />
                   <Button Content="清空" Click="AnaClear_Click" Padding="10,4" FontSize="12" />
-                  <ToggleButton x:Name="AnaToggle" Content="开启" Click="AnaToggle_Click" Padding="12,4" FontSize="12" />
                 </StackPanel>
               </Grid>
               <ProgressBar x:Name="WrBar" Minimum="0" Maximum="100" Value="50" Height="5" />
