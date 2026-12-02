@@ -261,6 +261,8 @@ public class GtpEngine
                     break;
             }
         }
+        if (a.Moves.Count > 0) { a.Winrate = a.Moves[0].Winrate; a.Score = a.Moves[0].Score; }
+        long sum = 0; foreach (var m in a.Moves) sum += m.Visits; a.Visits = (int)Math.Min(int.MaxValue, sum);
         lock (_anaLock) _ana = a;
         AnalysisChanged?.Invoke();
     }

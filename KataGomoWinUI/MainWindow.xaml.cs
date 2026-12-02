@@ -131,6 +131,33 @@ public sealed partial class MainWindow : Window
         EngineText.Text = _engine.Note;
     }
 
+    // ---------- 菜单弹出面板（仿弈心的设置对话框） ----------
+
+    private void AnaMenuToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncing) return;
+        _ = SetAnalysisAsync(AnaMenuToggle.IsChecked);
+    }
+    private void OpenGamePanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(GamePanel, "对局");
+    private void OpenSolvePanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(SolvePanel, "本地算杀");
+    private void OpenLibPanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(LibPanel, "开局库 / 棋谱库 / 局面");
+    private void OpenSettingsPanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(SettingsPanel, "设置");
+
+    private static readonly Dictionary<FrameworkElement, Panel> _panelHome = new();
+    private async Task ShowPanelAsync(FrameworkElement panel, string title)
+    {
+        if (panel.Parent is Panel p && p != HiddenHost) return;
+        if (_panelHome.ContainsKey(panel)) return;
+        var dlg = new ContentDialog
+        {
+            Title = title, Content = new ScrollViewer { Content = panel, MaxHeight = 560 },
+            CloseButtonText = "关闭", DefaultButton = ContentDialogButton.Close, XamlRoot = Root.XamlRoot,
+        };
+        HiddenHost.Children.Remove(panel);
+        dlg.Closed += (_, _) => { HiddenHost.Children.Add(panel); _panelHome.Remove(panel); };
+        await dlg.ShowAsync();
+    }
+
     // ---------- 新局 ----------
 
     private void NewGame_Click(object sender, RoutedEventArgs e) => _ = ShowNewGameDialogAsync();
@@ -446,7 +473,7 @@ public sealed partial class MainWindow : Window
     private async Task SetAnalysisAsync(bool on)
     {
         _anaOn = on;
-        _syncing = true; AnaToggle.IsChecked = on; _syncing = false;
+        _syncing = true; AnaToggle.IsChecked = on; AnaMenuToggle.IsChecked = on; _syncing = false;
         if (!on)
         {
             await _engine.StopAnalysisAsync();
@@ -951,8 +978,9 @@ public sealed partial class MainWindow : Window
             o.SolveMarks.Add((st.X, st.Y, no, st.Kind != "block"));
         }
 
-        byte[] buf = BoardRenderer.RenderPixels(board, pw, ph, o, out _cell, out _ox, out _oy);
-        _cell /= scale; _ox /= scale; _oy /= scale;
+        double cell = 0, ox = 0, oy = 0; var boardRef = board; var oRef = o;
+        byte[] buf = await Task.Run(() => BoardRenderer.RenderPixels(boardRef, pw, ph, oRef, out cell, out ox, out oy));
+        _cell = cell / scale; _ox = ox / scale; _oy = oy / scale;
 
         try
         {
@@ -962,7 +990,6 @@ public sealed partial class MainWindow : Window
             await src.SetBitmapAsync(sb);
             if (version != _renderVersion) return;
             BoardImage.Source = src;
-            App.Log($"board rendered {pw}x{ph} via SoftwareBitmapSource");
         }
         catch (Exception ex)
         {
