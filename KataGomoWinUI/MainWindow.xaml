@@ -62,51 +62,38 @@
         </Grid>
         <TextBlock Text="KataGomo Studio" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
       </StackPanel>
+      <MenuBar Grid.Column="1" VerticalAlignment="Center">
+        <MenuBarItem Title="对局">
+          <MenuFlyoutItem Text="新局…" Click="NewGame_Click" />
+          <MenuFlyoutSeparator />
+          <MenuFlyoutItem Text="悔棋" Click="Undo_Click" />
+          <MenuFlyoutItem Text="重做" Click="Redo_Click" />
+          <MenuFlyoutSeparator />
+          <MenuFlyoutItem Text="AI 走一步" Click="Ai_Click" />
+          <MenuFlyoutItem Text="认输" Click="Resign_Click" />
+          <MenuFlyoutSeparator />
+          <MenuFlyoutItem Text="执子 / 用时 / 摆子 / 显示…" Click="OpenGamePanel_Click" />
+        </MenuBarItem>
+        <MenuBarItem Title="分析">
+          <ToggleMenuFlyoutItem x:Name="AnaMenuToggle" Text="引擎实时分析" Click="AnaMenuToggle_Click" />
+          <MenuFlyoutItem Text="平衡点" Click="Balance_Click" />
+          <MenuFlyoutItem Text="清空候选" Click="AnaClear_Click" />
+          <MenuFlyoutSeparator />
+          <MenuFlyoutItem Text="本地算杀 (VCF / VCT)…" Click="OpenSolvePanel_Click" />
+        </MenuBarItem>
+        <MenuBarItem Title="库">
+          <MenuFlyoutItem Text="开局库 / 棋谱库 / 局面 / SGF…" Click="OpenLibPanel_Click" />
+        </MenuBarItem>
+        <MenuBarItem Title="设置">
+          <MenuFlyoutItem Text="显示 / 引擎 / 主题…" Click="OpenSettingsPanel_Click" />
+        </MenuBarItem>
+      </MenuBar>
       <Border Grid.Column="2" CornerRadius="12" Padding="10,3" VerticalAlignment="Center"
               Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
         <TextBlock x:Name="StatusPill" Text="就绪" FontSize="12" VerticalAlignment="Center" />
       </Border>
     </Grid>
-
-    <!-- 左侧竖向工具栏（仿弈心） -->
-    <Border Grid.Row="1" Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            Background="{ThemeResource LayerFillColorAltBrush}">
-      <StackPanel Orientation="Vertical" Spacing="2" Padding="0,8,0,8" HorizontalAlignment="Center">
-        <Button Style="{StaticResource ToolBtn}" Click="NewGame_Click" ToolTipService.ToolTip="新局">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE710;" /><TextBlock Style="{StaticResource ToolText}" Text="新局" /></StackPanel>
-        </Button>
-        <Button Style="{StaticResource ToolBtn}" Click="PlyStart_Click" ToolTipService.ToolTip="首步">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE892;" /><TextBlock Style="{StaticResource ToolText}" Text="首步" /></StackPanel>
-        </Button>
-        <Button Style="{StaticResource ToolBtn}" Click="PlyPrev_Click" ToolTipService.ToolTip="上一步">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE76B;" /><TextBlock Style="{StaticResource ToolText}" Text="上一步" /></StackPanel>
-        </Button>
-        <Button Style="{StaticResource ToolBtn}" Click="PlyNext_Click" ToolTipService.ToolTip="下一步">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE76C;" /><TextBlock Style="{StaticResource ToolText}" Text="下一步" /></StackPanel>
-        </Button>
-        <Button Style="{StaticResource ToolBtn}" Click="PlyEnd_Click" ToolTipService.ToolTip="末步">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE893;" /><TextBlock Style="{StaticResource ToolText}" Text="末步" /></StackPanel>
-        </Button>
-        <Rectangle Height="1" Width="40" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
-        <Button Style="{StaticResource ToolBtn}" Click="Undo_Click" ToolTipService.ToolTip="悔棋">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE7A7;" /><TextBlock Style="{StaticResource ToolText}" Text="悔棋" /></StackPanel>
-        </Button>
-        <Button Style="{StaticResource ToolBtn}" Click="Redo_Click" ToolTipService.ToolTip="重做">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE7A6;" /><TextBlock Style="{StaticResource ToolText}" Text="重做" /></StackPanel>
-        </Button>
-        <Rectangle Height="1" Width="40" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
-        <Button Style="{StaticResource ToolBtn}" Click="Ai_Click" ToolTipService.ToolTip="AI 走一步">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE768;" /><TextBlock Style="{StaticResource ToolText}" Text="AI 走" /></StackPanel>
-        </Button>
-        <ToggleButton x:Name="AnaToggle" Style="{StaticResource ToolToggle}" Click="AnaToggle_Click" ToolTipService.ToolTip="引擎实时分析">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE9D9;" /><TextBlock Style="{StaticResource ToolText}" Text="分析" /></StackPanel>
-        </ToggleButton>
-        <Button Style="{StaticResource ToolBtn}" Click="Resign_Click" ToolTipService.ToolTip="认输">
-          <StackPanel><FontIcon Style="{StaticResource ToolIcon}" Glyph="&#xE711;" /><TextBlock Style="{StaticResource ToolText}" Text="认输" /></StackPanel>
-        </Button>
-      </StackPanel>
-    </Border>
 
     <!-- 棋盘 -->
     <Grid Grid.Row="1" Grid.Column="1" Padding="12,10,12,10">
