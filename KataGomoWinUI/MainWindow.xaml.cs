@@ -136,7 +136,7 @@ public sealed partial class MainWindow : Window
     private void AnaMenuToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_syncing) return;
-        _ = SetAnalysisAsync(AnaMenuToggle.IsChecked);
+        _ = SetAnalysisAsync(!(_anaOn));
     }
     private void OpenGamePanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(GamePanel, "对局");
     private void OpenSolvePanel_Click(object sender, RoutedEventArgs e) => _ = ShowPanelAsync(SolvePanel, "本地算杀");
@@ -473,7 +473,7 @@ public sealed partial class MainWindow : Window
     private async Task SetAnalysisAsync(bool on)
     {
         _anaOn = on;
-        _syncing = true; AnaToggle.IsChecked = on; AnaMenuToggle.IsChecked = on; _syncing = false;
+        _syncing = true; AnaToggle.IsChecked = on; _syncing = false;
         if (!on)
         {
             await _engine.StopAnalysisAsync();
