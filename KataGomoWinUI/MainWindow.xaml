@@ -62,32 +62,6 @@
         </Grid>
         <TextBlock Text="KataGomo Studio" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
       </StackPanel>
-      <MenuBar Grid.Column="1" VerticalAlignment="Center">
-        <MenuBarItem Title="对局">
-          <MenuFlyoutItem Text="新局…" Click="NewGame_Click" />
-          <MenuFlyoutSeparator />
-          <MenuFlyoutItem Text="悔棋" Click="Undo_Click" />
-          <MenuFlyoutItem Text="重做" Click="Redo_Click" />
-          <MenuFlyoutSeparator />
-          <MenuFlyoutItem Text="AI 走一步" Click="Ai_Click" />
-          <MenuFlyoutItem Text="认输" Click="Resign_Click" />
-          <MenuFlyoutSeparator />
-          <MenuFlyoutItem Text="执子 / 用时 / 摆子 / 显示…" Click="OpenGamePanel_Click" />
-        </MenuBarItem>
-        <MenuBarItem Title="分析">
-          <ToggleMenuFlyoutItem x:Name="AnaMenuToggle" Text="引擎实时分析" Click="AnaMenuToggle_Click" />
-          <MenuFlyoutItem Text="平衡点" Click="Balance_Click" />
-          <MenuFlyoutItem Text="清空候选" Click="AnaClear_Click" />
-          <MenuFlyoutSeparator />
-          <MenuFlyoutItem Text="本地算杀 (VCF / VCT)…" Click="OpenSolvePanel_Click" />
-        </MenuBarItem>
-        <MenuBarItem Title="库">
-          <MenuFlyoutItem Text="开局库 / 棋谱库 / 局面 / SGF…" Click="OpenLibPanel_Click" />
-        </MenuBarItem>
-        <MenuBarItem Title="设置">
-          <MenuFlyoutItem Text="显示 / 引擎 / 主题…" Click="OpenSettingsPanel_Click" />
-        </MenuBarItem>
-      </MenuBar>
       <Border Grid.Column="2" CornerRadius="12" Padding="10,3" VerticalAlignment="Center"
               Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
