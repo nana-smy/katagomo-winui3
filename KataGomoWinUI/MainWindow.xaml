@@ -52,12 +52,11 @@
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
-      <Border Grid.Row="0" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+      <Border x:Name="BoardCard" Grid.Row="0" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" SizeChanged="BoardImage_SizeChanged">
         <Grid>
-          <Image x:Name="BoardImage" Stretch="Uniform" PointerPressed="Board_PointerPressed"
-                 PointerMoved="Board_PointerMoved" PointerExited="Board_PointerExited"
-                 SizeChanged="BoardImage_SizeChanged" />
+          <Image x:Name="BoardImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 PointerPressed="Board_PointerPressed" PointerMoved="Board_PointerMoved" PointerExited="Board_PointerExited" />
           <TextBlock x:Name="BoardHint" Text="" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                      Margin="0,0,0,10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>

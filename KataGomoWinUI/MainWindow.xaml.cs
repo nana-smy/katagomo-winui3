@@ -114,7 +114,8 @@ public sealed partial class MainWindow : Window
 
         Root.Loaded += async (_, _) =>
         {
-            App.Log("window loaded, board image " + BoardImage.ActualWidth + "x" + BoardImage.ActualHeight);
+            App.Log("window loaded, board card " + BoardCard.ActualWidth + "x" + BoardCard.ActualHeight);
+            DispatcherQueue.TryEnqueue(() => Redraw());
             RefreshAll();
             await StartEngineAsync();
         };
@@ -900,10 +901,11 @@ public sealed partial class MainWindow : Window
 
     private async Task RenderOnceAsync(int version)
     {
-        double w = BoardImage.ActualWidth, h = BoardImage.ActualHeight;
+        double w = BoardCard.ActualWidth, h = BoardCard.ActualHeight;
         if (w < 80 || h < 80) { App.Log($"board too small {w}x{h}"); return; }
-        double scale = BoardImage.XamlRoot?.RasterizationScale ?? 1.0;
-        int pw = (int)Math.Round(w * scale), ph = (int)Math.Round(h * scale);
+        double scale = BoardCard.XamlRoot?.RasterizationScale ?? 1.0;
+        int side = (int)Math.Round(Math.Min(w, h) * scale);
+        int pw = side, ph = side;
 
         var board = _game.ViewBoard();
         var last = board.HistoryNumber.Count > 0 ? board.HistoryNumber[^1] : (-1, -1);
