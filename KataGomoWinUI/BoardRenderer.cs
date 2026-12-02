@@ -7,7 +7,7 @@ using Windows.UI;
 namespace KataGomoWinUI;
 
 /// <summary>
-/// 把棋盘画成一张 WriteableBitmap：木纹底、网格、星位、棋子（高光+投影）、最后一手标记。
+/// 把棋盘画成一张 WriteableBitmap：木纹底、网格、星位、棋子（高光+软投影）、最后一手标记。
 /// 比每步重建几百个 Shape 更快，也能做出渐变、噪声、阴影。
 /// </summary>
 public static class BoardRenderer
@@ -29,21 +29,25 @@ public static class BoardRenderer
         var bmp = new WriteableBitmap(W, H);
         var buf = new byte[W * H * 4];
 
-        // 木纹：横向年轮 + 纵向纹理 + 噪声
+        // 木纹：竖向细直纹（像木板）+ 轻微色带，不做波浪
+        double[] band = new double[W];
+        for (int x = 0; x < W; x++)
+        {
+            double u = x / (double)W;
+            band[x] = Math.Sin(u * 260) * 0.5 + Math.Sin(u * 910 + 1.3) * 0.25 + Math.Sin(u * 57) * 0.25;
+        }
         for (int y = 0; y < H; y++)
         {
             double v = y / (double)H;
-            double ringPhase = Math.Sin(v * 7.5) * 2.2;
+            double drift = Math.Sin(v * 2.3) * 0.012;   // 纹路随高度轻微漂移
             for (int x = 0; x < W; x++)
             {
-                double u = x / (double)W;
-                double ring = Math.Sin(u * 38 + ringPhase + Math.Sin(u * 11 + v * 3) * 0.6);
-                double grain = Math.Sin(u * 180 + Math.Sin(v * 40) * 1.5) * 0.5 + 0.5;
-                double t = 0.62 + ring * 0.07 + grain * 0.05 + Rng.NextDouble() * 0.05;
+                int xi = Math.Min(W - 1, Math.Max(0, (int)(x + drift * W)));
+                double t = 0.72 + band[xi] * 0.045 + Rng.NextDouble() * 0.035;
 
-                byte r = (byte)Math.Clamp(236 * t + 24, 0, 255);
-                byte g = (byte)Math.Clamp(196 * t + 18, 0, 255);
-                byte b = (byte)Math.Clamp(146 * t + 10, 0, 255);
+                byte r = (byte)Math.Clamp(214 * t + 36, 0, 255);
+                byte g = (byte)Math.Clamp(170 * t + 32, 0, 255);
+                byte b = (byte)Math.Clamp(118 * t + 24, 0, 255);
 
                 int i = (y * W + x) * 4;
                 buf[i] = b; buf[i + 1] = g; buf[i + 2] = r; buf[i + 3] = 255;
@@ -96,7 +100,10 @@ public static class BoardRenderer
     private static void DrawStone(byte[] buf, int W, int H, double px, double py, double d, bool black)
     {
         double r = d / 2;
-        FillCircle(buf, W, H, px + r * 0.18, py + r * 0.22, r * 1.02, Color.FromArgb(60, 0, 0, 0));
+        // 软投影：三层同心圆逐层变淡
+        FillCircle(buf, W, H, px + r * 0.16, py + r * 0.22, r * 1.06, Color.FromArgb(18, 40, 20, 0));
+        FillCircle(buf, W, H, px + r * 0.15, py + r * 0.21, r * 1.02, Color.FromArgb(26, 40, 20, 0));
+        FillCircle(buf, W, H, px + r * 0.14, py + r * 0.20, r * 0.98, Color.FromArgb(34, 40, 20, 0));
 
         double gx = px - r * 0.32, gy = py - r * 0.36;
         int minX = Math.Max(0, (int)(px - r));
@@ -115,14 +122,14 @@ public static class BoardRenderer
 
                 double hdx = x - gx, hdy = y - gy;
                 double hd = Math.Sqrt(hdx * hdx + hdy * hdy) / r;
-                double hi = Math.Exp(-hd * hd * 2.2);
+                double hi = Math.Exp(-hd * hd * 3.5);
 
                 byte rr, gg, bb;
                 if (black)
                 {
-                    rr = (byte)Math.Clamp(34 + t * 18 + hi * 90, 0, 255);
-                    gg = (byte)Math.Clamp(36 + t * 18 + hi * 90, 0, 255);
-                    bb = (byte)Math.Clamp(40 + t * 20 + hi * 90, 0, 255);
+                    rr = (byte)Math.Clamp(14 + t * 10 + hi * 110, 0, 255);
+                    gg = (byte)Math.Clamp(16 + t * 10 + hi * 110, 0, 255);
+                    bb = (byte)Math.Clamp(20 + t * 12 + hi * 112, 0, 255);
                 }
                 else
                 {
