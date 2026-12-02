@@ -2,38 +2,103 @@
     x:Class="KataGomoWinUI.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:KataGomoWinUI"
-    Title="KataGomo Studio · WinUI3">
+    Title="KataGomo Studio">
 
-  <Grid x:Name="Root" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,330"
-        Background="#0D0E11">
-    <CommandBar Grid.Row="0" Grid.ColumnSpan="2" DefaultLabelPosition="Right"
-                Background="#15171D" IsOpen="False">
-      <AppBarButton Icon="Add" Label="新局" Click="NewGame_Click"/>
-      <AppBarButton Icon="Undo" Label="悔棋" Click="Undo_Click"/>
-      <AppBarSeparator/>
-      <AppBarButton Icon="Play" Label="让 AI 走" Click="Ai_Click"/>
-      <AppBarSeparator/>
-      <AppBarButton Icon="Cancel" Label="认输" Click="Resign_Click"/>
-    </CommandBar>
+  <Window.SystemBackdrop>
+    <MicaBackdrop />
+  </Window.SystemBackdrop>
 
-    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="StatusText"
-               Margin="18,10,18,4" FontSize="14" Foreground="#C8CEDA"/>
+  <Grid x:Name="Root" RowDefinitions="48,*" ColumnDefinitions="*,360"
+        Background="{ThemeResource LayerFillColorDefaultBrush}">
 
-    <Canvas Grid.Row="2" Grid.Column="0" x:Name="BoardHost" Background="#101218"
-            PointerPressed="Board_PointerPressed" SizeChanged="BoardHost_SizeChanged"/>
+    <Grid Grid.Row="0" Grid.ColumnSpan="2" Padding="16,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
 
-    <Grid Grid.Row="2" Grid.Column="1" Background="#15171D">
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="16" Spacing="8">
-          <TextBlock Text="对局" FontSize="12" Foreground="#6E7787"/>
-          <TextBlock x:Name="TurnText" FontSize="17" Foreground="#E9ECF3"/>
-          <TextBlock x:Name="ClockText" FontSize="13" Foreground="#8D96A7"/>
-          <TextBlock Text="引擎" FontSize="12" Foreground="#6E7787" Margin="0,10,0,0"/>
-          <TextBlock x:Name="EngineText" TextWrapping="Wrap" FontSize="13" Foreground="#B9C2D0"/>
-          <TextBlock Text="手数" FontSize="12" Foreground="#6E7787" Margin="0,10,0,0"/>
-          <ListView x:Name="MoveList" Height="260" SelectionMode="None"
-                    Background="#1A1D24" CornerRadius="8"/>
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <Border Width="26" Height="26" CornerRadius="7" Background="{ThemeResource AccentFillColorDefaultBrush}">
+          <FontIcon Glyph="&#xE9A2;" FontSize="13" Foreground="White" />
+        </Border>
+        <TextBlock Text="KataGomo Studio" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <CommandBar Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Background="Transparent" IsOpen="False" DefaultLabelPosition="Right">
+        <AppBarButton Icon="Add" Label="新局" Click="NewGame_Click" />
+        <AppBarButton Icon="Undo" Label="悔棋" Click="Undo_Click" />
+        <AppBarSeparator />
+        <AppBarButton Icon="Play" Label="AI 走" Click="Ai_Click" />
+        <AppBarButton Icon="Cancel" Label="认输" Click="Resign_Click" />
+      </CommandBar>
+
+      <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="13" Padding="12,5"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <TextBlock x:Name="StatusPill" Text="就绪" FontSize="12" VerticalAlignment="Center" />
+      </Border>
+    </Grid>
+
+    <Grid Grid.Row="1" Grid.Column="0" Padding="24" Background="Transparent">
+      <Border CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <Image x:Name="BoardImage" Stretch="Uniform" PointerPressed="Board_PointerPressed"
+               SizeChanged="BoardImage_SizeChanged" />
+      </Border>
+    </Grid>
+
+    <Grid Grid.Row="1" Grid.Column="1" Background="{ThemeResource LayerFillColorAltBrush}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Padding="16,14,16,24" Spacing="12">
+
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="对局" Style="{StaticResource CaptionStyle}" />
+              <TextBlock x:Name="TurnText" Text="轮到你落子" FontSize="20" FontWeight="SemiBold" />
+              <TextBlock x:Name="RuleText" Text="无禁手 · 15 路" FontSize="12.5"
+                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <ProgressBar x:Name="ThinkBar" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="引擎" Style="{StaticResource CaptionStyle}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Ellipse x:Name="EngineDot" Width="8" Height="8" Fill="{ThemeResource SystemFillColorCautionBrush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="EngineText" Text="启动中…" FontSize="12.5" TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" MaxWidth="280" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="分析" Style="{StaticResource CaptionStyle}" />
+              <TextBlock Text="开启分析后显示胜率与候选点" FontSize="12.5"
+                         Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="手数" Style="{StaticResource CaptionStyle}" />
+              <ListView x:Name="MoveList" SelectionMode="None" Background="Transparent"
+                        BorderThickness="0" MaxHeight="340">
+                <ListView.ItemContainerStyle>
+                  <Style TargetType="ListViewItem">
+                    <Setter Property="MinHeight" Value="28" />
+                    <Setter Property="Padding" Value="8,2" />
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                  </Style>
+                </ListView.ItemContainerStyle>
+              </ListView>
+            </StackPanel>
+          </Border>
+
         </StackPanel>
       </ScrollViewer>
     </Grid>
