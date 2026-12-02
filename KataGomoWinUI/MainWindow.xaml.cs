@@ -81,6 +81,7 @@ public sealed partial class MainWindow : Window
     private int _mode;                       // 0 落子 1 摆黑 2 摆白 3 清除 4 屏蔽
     private (int x, int y)? _hover;
     private double _cell, _ox, _oy;
+    private string _lastAiText = "";
     private static string DataDir => AppContext.BaseDirectory;
 
     public MainWindow()
@@ -275,6 +276,11 @@ public sealed partial class MainWindow : Window
             var err = _game.Apply(x, y);
             if (err != null) return;
             _game.Moves[^1].Ms = ms;
+            var mv = Regex.Match(_engine.LastGenInfo, @"\bvisits\s+(\d+)");
+            string vis = mv.Success ? int.Parse(mv.Groups[1].Value).ToString("N0") : "?";
+            App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
+            _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒 · {vis} 节点";
+            DispatcherQueue.TryEnqueue(UpdateStatus);
             if (_game.TotalMs > 0)
             {
                 if (side == 1) _game.BlackLeft -= ms; else _game.WhiteLeft -= ms;
@@ -861,7 +867,7 @@ public sealed partial class MainWindow : Window
             ThinkBar.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
         }
         RuleText.Text = $"{RuleName(_game.Rule)} · {_game.Size} 路 · 第 {_game.Moves.Count} 手 · 每步 {_settings.PerMoveMs / 1000.0:0}s";
-        ClockText.Text = _settings.TotalMs > 0 ? $"剩余  黑 {Time(_game.BlackLeft)}   白 {Time(_game.WhiteLeft)}" : "";
+        ClockText.Text = _settings.TotalMs > 0 ? $"剩余  黑 {Time(_game.BlackLeft)}   白 {Time(_game.WhiteLeft)}" : "") + (string.IsNullOrEmpty(_lastAiText) ? "" : "   ·   " + _lastAiText);
         _syncing = true;
         PlySlider.Maximum = _game.Moves.Count;
         PlySlider.Value = _game.ViewCount;

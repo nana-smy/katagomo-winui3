@@ -53,6 +53,7 @@ public class GtpEngine
     public event Action<string>? NoteChanged;
     public event Action? AnalysisChanged;
     public string LastError { get; private set; } = "";
+    public string LastGenInfo { get; private set; } = "";
 
     public bool Running => _proc is { HasExited: false };
     public Analysis Ana { get { lock (_anaLock) return _ana; } }
@@ -92,7 +93,16 @@ public class GtpEngine
     }
 
     /// <summary>启动引擎；同一尺寸/规则/参数下已运行则直接复用。</summary>
+    private readonly SemaphoreSlim _startGate = new(1, 1);
+
     public async Task StartAsync(int size, RuleKind rule)
+    {
+        await _startGate.WaitAsync();
+        try { await StartCoreAsync(size, rule); }
+        finally { _startGate.Release(); }
+    }
+
+    private async Task StartCoreAsync(int size, RuleKind rule)
     {
         var dir = KataGomoDir;
         string exe = Path.Combine(dir, "engine", size <= 15 ? "gom15x_opencl.exe" : "gom20x_opencl.exe");
@@ -274,6 +284,7 @@ public class GtpEngine
                 while (_lines.TryDequeue(out var line))
                 {
                     var t = line.Trim();
+                    if (cmd.StartsWith("genmove") && t.StartsWith("info")) LastGenInfo = t;
                     if (t.StartsWith("=")) return t.TrimStart('=', ' ').Trim();
                     if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
                 }
@@ -310,6 +321,7 @@ public class GtpEngine
     {
         if (sec < 1) sec = 1;
         await CmdAsync($"time_settings 0 {sec:0} 1");
+        LastGenInfo = "";
         return await CmdAsync("genmove " + (side == 1 ? "b" : "w"), (int)((sec + 90) * 1000));
     }
 
