@@ -904,8 +904,8 @@ public sealed partial class MainWindow : Window
         double w = BoardCard.ActualWidth, h = BoardCard.ActualHeight;
         if (w < 80 || h < 80) { App.Log($"board too small {w}x{h}"); return; }
         double scale = BoardCard.XamlRoot?.RasterizationScale ?? 1.0;
-        int side = (int)Math.Round(Math.Min(w, h) * scale);
-        int pw = side, ph = side;
+        int sq = (int)Math.Round(Math.Min(w, h) * scale);
+        int pw = sq, ph = sq;
 
         var board = _game.ViewBoard();
         var last = board.HistoryNumber.Count > 0 ? board.HistoryNumber[^1] : (-1, -1);
