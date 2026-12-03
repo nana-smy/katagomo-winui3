@@ -102,9 +102,7 @@ public sealed partial class MainWindow : Window
         CachePowBox.Value = _engine.Cfg.CachePow;
         BatchBox.Value = _engine.Cfg.Batch;
         MaxVisitsBox.Value = _engine.Cfg.MaxVisits;
-        StyleSolidBtn.IsChecked = _engine.Cfg.Style == "solid";
-        StyleNormalBtn.IsChecked = _engine.Cfg.Style is not ("solid" or "sharp");
-        StyleSharpBtn.IsChecked = _engine.Cfg.Style == "sharp";
+        StyleBox.SelectedIndex = _engine.Cfg.Style == "solid" ? 0 : _engine.Cfg.Style == "sharp" ? 2 : 1;
         PerMoveBox.SelectedIndex = _settings.PerMoveMs switch { 1000 => 0, 5000 => 2, 10000 => 3, 20000 => 4, _ => 1 };
         TotalBox.SelectedIndex = _settings.TotalMs switch { 600_000 => 1, 1_200_000 => 2, 1_800_000 => 3, _ => 0 };
         ShowCoordSw.IsOn = _settings.ShowCoord;
@@ -140,14 +138,6 @@ public sealed partial class MainWindow : Window
     }
 
     // ---------- 新局 ----------
-
-    private void StyleBtn_Click(object sender, RoutedEventArgs e)
-    {
-        var btn = (ToggleButton)sender;
-        StyleSolidBtn.IsChecked = btn == StyleSolidBtn;
-        StyleNormalBtn.IsChecked = btn == StyleNormalBtn;
-        StyleSharpBtn.IsChecked = btn == StyleSharpBtn;
-    }
 
     private void DrawerGame_Click(object sender, RoutedEventArgs e) => OpenDrawer("对局设置", DrawerGamePanel);
     private void DrawerEngine_Click(object sender, RoutedEventArgs e) => OpenDrawer("引擎设置", DrawerEnginePanel);
@@ -636,7 +626,7 @@ public sealed partial class MainWindow : Window
         _engine.Cfg.CachePow = (int)CachePowBox.Value;
         _engine.Cfg.Batch = (int)BatchBox.Value;
         _engine.Cfg.MaxVisits = (int)MaxVisitsBox.Value;
-        _engine.Cfg.Style = StyleSolidBtn.IsChecked == true ? "solid" : StyleSharpBtn.IsChecked == true ? "sharp" : "normal";
+        _engine.Cfg.Style = StyleBox.SelectedIndex == 0 ? "solid" : StyleBox.SelectedIndex == 2 ? "sharp" : "normal";
         _settings.Engine = _engine.Cfg; SaveSettings();
         _ = EngineApplyAsync();
     }
