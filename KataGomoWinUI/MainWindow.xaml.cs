@@ -204,7 +204,8 @@ public sealed partial class MainWindow : Window
         _blocked.Clear(); _solveLines.Clear(); _balancePt = null; _solveItems.Clear();
         SolveText.Text = "尚未搜索";
         _mode = 0; ModeButtons.SelectedIndex = 0;
-        _engine.Stop();
+        // 尺寸/规则不变时复用已在跑的引擎，避免每开一局都重新加载网络
+        _anaPosKey = "";
         RefreshAll();
         await StartEngineAsync();
         if (_game.Human != 1) await AiMoveAsync();
@@ -641,7 +642,7 @@ public sealed partial class MainWindow : Window
 
     private async Task EngineApplyAsync()
     {
-        await SetAnalysisAsync(false);
+        await _engine.StopAnalysisAsync();
         _engine.Stop();
         await StartEngineAsync();
         if (_anaOn) await RunAnalysisAsync();
