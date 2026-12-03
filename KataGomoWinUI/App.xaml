@@ -7,30 +7,11 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
-
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#FFF7F7F9" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC" />
-                    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#FFF7F7F9" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#FFF7F7F9" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FF26262A" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#FF26262A" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FF3D3D42" />
-                    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#FF26262A" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#FF26262A" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FF26262A" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#FF26262A" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FF3D3D42" />
-                    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#FF26262A" />
-                    <SolidColorBrush x:Key="ToolTipBackground" Color="#FF26262A" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#FFF7F7F9" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC" />
+            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#FFF7F7F9" />
+            <SolidColorBrush x:Key="ToolTipBackground" Color="#FFF7F7F9" />
 
             <Style x:Key="CardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />

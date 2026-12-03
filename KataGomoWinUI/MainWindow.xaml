@@ -241,7 +241,7 @@
               <!-- 对局设置 -->
               <StackPanel x:Name="DrawerGamePanel" Spacing="10">
                 <TextBlock Text="摆子模式" FontSize="12" FontWeight="SemiBold" />
-                <ComboBox x:Name="ModeButtons" SelectedIndex="0" SelectionChanged="ModeButtons_SelectionChanged" HorizontalAlignment="Stretch"><ComboBox.Resources><SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9"/><SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC"/></ComboBox.Resources>
+                <ComboBox x:Name="ModeButtons" SelectedIndex="0" SelectionChanged="ModeButtons_SelectionChanged" HorizontalAlignment="Stretch">
                   <ComboBoxItem Content="点击棋盘：对局落子" />
                   <ComboBoxItem Content="点击棋盘：摆黑子" />
                   <ComboBoxItem Content="点击棋盘：摆白子" />
@@ -275,7 +275,7 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <TextBlock Grid.Column="0" Text="每步" VerticalAlignment="Center" FontSize="12" />
-                  <ComboBox Grid.Column="1" x:Name="PerMoveBox" SelectionChanged="PerMoveBox_SelectionChanged" HorizontalAlignment="Stretch"><ComboBox.Resources><SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9"/><SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC"/></ComboBox.Resources>
+                  <ComboBox Grid.Column="1" x:Name="PerMoveBox" SelectionChanged="PerMoveBox_SelectionChanged" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="1 秒" />
                     <ComboBoxItem Content="3 秒" />
                     <ComboBoxItem Content="5 秒" />
@@ -283,7 +283,7 @@
                     <ComboBoxItem Content="20 秒" />
                   </ComboBox>
                   <TextBlock Grid.Column="2" Text="总用时" VerticalAlignment="Center" FontSize="12" />
-                  <ComboBox Grid.Column="3" x:Name="TotalBox" SelectionChanged="TotalBox_SelectionChanged" HorizontalAlignment="Stretch"><ComboBox.Resources><SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9"/><SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC"/></ComboBox.Resources>
+                  <ComboBox Grid.Column="3" x:Name="TotalBox" SelectionChanged="TotalBox_SelectionChanged" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="不限" />
                     <ComboBoxItem Content="10 分钟" />
                     <ComboBoxItem Content="20 分钟" />
@@ -340,7 +340,7 @@
                   <NumberBox Grid.Column="0" x:Name="MaxVisitsBox" Header="每步最多节点（0 不限）" Value="0" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Inline" />
                 </Grid>
                 <TextBlock Text="棋风" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0" />
-                <ComboBox x:Name="StyleBox" HorizontalAlignment="Stretch"><ComboBox.Resources><SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9"/><SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC"/></ComboBox.Resources>
+                <ComboBox x:Name="StyleBox" HorizontalAlignment="Stretch">
                   <ComboBoxItem Content="稳健" />
                   <ComboBoxItem Content="普通" />
                   <ComboBoxItem Content="激进" />
@@ -377,7 +377,7 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <NumberBox Grid.Column="0" x:Name="SolveSecBox" Header="时限（秒）" Value="3" Minimum="1" Maximum="120" SpinButtonPlacementMode="Inline" />
-                  <ComboBox Grid.Column="1" x:Name="SolveSideBox" Header="算哪一方" HorizontalAlignment="Stretch"><ComboBox.Resources><SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9"/><SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC"/></ComboBox.Resources>
+                  <ComboBox Grid.Column="1" x:Name="SolveSideBox" Header="算哪一方" HorizontalAlignment="Stretch">
                     <ComboBoxItem Content="当前行棋方" />
                     <ComboBoxItem Content="黑" />
                     <ComboBoxItem Content="白" />
@@ -447,7 +447,7 @@
                   <Button Grid.Column="1" Content="保存局面" Click="HashSave_Click" HorizontalAlignment="Stretch" Padding="0,6" />
                   <Button Grid.Column="2" Content="载入局面" Click="HashLoad_Click" HorizontalAlignment="Stretch" Padding="0,6" />
                 </Grid>
-                <ComboBox x:Name="HashList" PlaceholderText="已保存的局面" HorizontalAlignment="Stretch" FontSize="12" /><ComboBox.Resources><SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFF7F7F9"/><SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFD8D8DC"/></ComboBox.Resources>
+                <ComboBox x:Name="HashList" PlaceholderText="已保存的局面" HorizontalAlignment="Stretch" FontSize="12" />
 
                 <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,4" />
 
