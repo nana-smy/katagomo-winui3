@@ -14,6 +14,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Security.Cryptography;
@@ -63,6 +65,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly GtpEngine _engine = new();   // 专职走子：只跑 clear_board / play / genmove
     private readonly GtpEngine _ana = new();      // 专职分析：只跑 kata-analyze，独立进程独立通道
+    private readonly Dictionary<int, double> _wrByPly = new();   // 每手的黑方胜率，画曲线用
     private readonly Game _game = new();
     private readonly ObservableCollection<string> _moveItems = new();
     private readonly ObservableCollection<string> _candItems = new();
@@ -203,6 +206,8 @@ public sealed partial class MainWindow : Window
 
         await _ana.StopAnalysisAsync();
         _anaPosKey = "";
+        _wrByPly.Clear();
+        DrawWrChart();
         _game.Reset((int)((ComboBoxItem)sizeBox.SelectedItem).Tag, (RuleKind)(int)((ComboBoxItem)ruleBox.SelectedItem).Tag,
             (int)((ComboBoxItem)sideBox.SelectedItem).Tag, _settings.PerMoveMs, _settings.TotalMs);
         _game.BlackLeft = _game.WhiteLeft = _settings.TotalMs;
@@ -550,6 +555,8 @@ public sealed partial class MainWindow : Window
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
         double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
         AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}";
+        _wrByPly[_game.ViewCount] = blackWr;
+        DrawWrChart();
         WrBar.Value = blackWr * 100;
         WrText.Text = $"{blackWr * 100:0.0}%";
         _candItems.Clear();
@@ -561,6 +568,47 @@ public sealed partial class MainWindow : Window
             _candItems.Add($"{ci,2}. {m.Move,-4} 胜率{wr * 100,5:0.0}% 访问{m.Visits,6}  {string.Join(" ", m.PV.Take(8))}");
         }
         Redraw();
+    }
+
+    private void WrChart_SizeChanged(object sender, SizeChangedEventArgs e) => DrawWrChart();
+
+    /// <summary>胜率曲线：x = 手数，y = 黑方胜率（上高下低），50% 处一条虚线。</summary>
+    private void DrawWrChart()
+    {
+        var c = WrChart;
+        if (c == null) return;
+        c.Children.Clear();
+        double w = c.ActualWidth, h = c.ActualHeight;
+        if (w < 24 || h < 16) return;
+        var dash = new SolidColorBrush(Windows.UI.Color.FromArgb(80, 120, 120, 120));
+        var line = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 60, 130, 230));
+        var area = new SolidColorBrush(Windows.UI.Color.FromArgb(26, 60, 130, 230));
+        c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
+        {
+            X1 = 0, X2 = w, Y1 = h / 2, Y2 = h / 2,
+            Stroke = dash, StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 3, 3 },
+        });
+        int total = Math.Max(10, _game.Moves.Count);
+        var pts = new PointCollection();
+        for (int i = 0; i <= _game.Moves.Count; i++)
+        {
+            if (!_wrByPly.TryGetValue(i, out double wr)) continue;
+            pts.Add(new Point(i / (double)total * w, h - wr / 100.0 * h));
+        }
+        if (pts.Count >= 2)
+        {
+            var poly = new Polyline { Stroke = line, StrokeThickness = 2, Points = pts };
+            c.Children.Add(poly);
+        }
+        if (pts.Count >= 1)
+        {
+            var p = pts[pts.Count - 1];
+            var dot = new Ellipse { Width = 7, Height = 7, Fill = line };
+            Canvas.SetLeft(dot, p.X - 3.5);
+            Canvas.SetTop(dot, p.Y - 3.5);
+            c.Children.Add(dot);
+        }
     }
 
     private void AnaClear_Click(object sender, RoutedEventArgs e) { _balancePt = null; Redraw(); }
@@ -916,6 +964,7 @@ public sealed partial class MainWindow : Window
         UpdateStatus();
         RefreshBookText();
         Redraw();
+        DrawWrChart();
         if (withAnalysis && _anaOn) _ = RunAnalysisAsync();
     }
 

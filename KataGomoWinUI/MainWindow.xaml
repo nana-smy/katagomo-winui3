@@ -155,7 +155,7 @@
       <Border Grid.Row="1" Margin="12,10,12,10" CornerRadius="10" Padding="14,10"
               Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-        <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
           <Grid Grid.Row="0" Margin="0,0,0,6">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -181,7 +181,14 @@
                      Margin="0,0,0,6" TextWrapping="Wrap"
                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-          <Border Grid.Row="3" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="6,4">
+          <!-- 胜率曲线：随每一手推进 -->
+          <Grid Grid.Row="3" Margin="0,0,0,6" ColumnDefinitions="Auto,*">
+            <TextBlock Grid.Column="0" Text="100" FontSize="9.5" VerticalAlignment="Top" Margin="0,1,4,0"
+                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            <Canvas Grid.Column="1" x:Name="WrChart" Height="70" SizeChanged="WrChart_SizeChanged" />
+          </Grid>
+
+          <Border Grid.Row="4" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="6,4">
             <ListView x:Name="CandList" SelectionMode="None" Background="Transparent" BorderThickness="0"
                       ScrollViewer.VerticalScrollBarVisibility="Auto">
               <ListView.ItemContainerStyle>
