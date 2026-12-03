@@ -14,7 +14,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -598,13 +597,13 @@ public sealed partial class MainWindow : Window
         }
         if (pts.Count >= 2)
         {
-            var poly = new Polyline { Stroke = line, StrokeThickness = 2, Points = pts };
+            var poly = new Microsoft.UI.Xaml.Shapes.Polyline { Stroke = line, StrokeThickness = 2, Points = pts };
             c.Children.Add(poly);
         }
         if (pts.Count >= 1)
         {
             var p = pts[pts.Count - 1];
-            var dot = new Ellipse { Width = 7, Height = 7, Fill = line };
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 7, Height = 7, Fill = line };
             Canvas.SetLeft(dot, p.X - 3.5);
             Canvas.SetTop(dot, p.Y - 3.5);
             c.Children.Add(dot);
