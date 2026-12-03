@@ -292,13 +292,14 @@ public sealed partial class MainWindow : Window
             }
             int countAtStart = _game.Moves.Count;
             var tPos = Stopwatch.StartNew();
-            await _engine.PositionIncrementalAsync(_game.Size, _game.Moves);
+            // 每步全量重摆：宁可多几十毫秒，也保证引擎局面与屏幕完全一致
+            await _engine.PositionAsync(_game.Size, _game.Moves);
             long posMs = tPos.ElapsedMilliseconds;
             App.Log($"[aimove] positioned {posMs}ms");
             int side = _game.Side;
             var sw = Stopwatch.StartNew();
             var rep = await _engine.GenMoveAsync(side, _settings.PerMoveMs / 1000.0);
-            App.Log($"[aimove] genmove returned {sw.ElapsedMilliseconds}ms '{rep}'");
+            App.Log($"[aimove] engine {_game.Moves.Count} stones, genmove {sw.ElapsedMilliseconds}ms '{rep}'");
             if (rep.StartsWith("?")) { Flash("引擎没有应答：" + rep); return; }
             var pt = GtpEngine.ParseGtpPoint(rep, _game.Size);
             if (pt == null) { Flash("引擎返回 " + rep); return; }
@@ -521,7 +522,7 @@ public sealed partial class MainWindow : Window
             if (!_engine.Running) { _anaPosKey = ""; AnaHead.Text = "引擎初始化中…"; return; }
             _anaPosKey = key;
             await _engine.StopAnalysisAsync();
-            await _engine.PositionIncrementalAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
             var r = await _engine.StartAnalysisAsync(150);
             App.Log("analysis start -> " + (r.Length == 0 ? "sent" : r));
         }
@@ -561,7 +562,7 @@ public sealed partial class MainWindow : Window
         {
             AnaHead.Text = "正在寻找平衡点…";
             await _engine.StartAsync(_game.Size, _game.Rule);
-            await _engine.PositionIncrementalAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
             await _engine.StopAnalysisAsync();
             await _engine.StartAnalysisAsync(100);
             await Task.Delay(2500);

@@ -132,6 +132,10 @@ public class GtpEngine
         if (Cfg.Style == "solid") over.AddRange(new[] { "cpuctExploration=0.45", "rootPolicyTemperature=1.0" });
         else if (Cfg.Style == "sharp") over.AddRange(new[] { "cpuctExploration=0.95", "rootPolicyTemperature=1.6" });
         if (Cfg.MaxVisits > 0) over.Add($"maxVisits={Cfg.MaxVisits}");
+        // 让它把每步的设定时间用满：默认会在搜索“看起来稳定”时提前收手，
+        // 15 路核显上常常 1.6 秒就停，访问量太少，容易漏看活三这类基本战术。
+        over.Add("searchFactorAfterOnePass=1.0");
+        over.Add("searchFactorAfterTwoPass=1.0");
         // 固定调优缓存目录：解压到不同文件夹也不再重新 autotune（省 40-60 秒）
         try
         {
