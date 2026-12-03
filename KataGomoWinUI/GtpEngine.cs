@@ -411,7 +411,10 @@ public class GtpEngine
     public async Task StopAnalysisAsync()
     {
         if (!Running) return;
-        await CmdAsync("version", 1200);
+        await CmdAsync("version", 2000);
+        // kata-analyze 被任何新命令打断时都会额外吐一个 "=" 空响应，
+        // 这里留一段时间让它进入待读队列，下一条命令拿锁时会先清空队列，避免串位。
+        await Task.Delay(40);
         lock (_anaLock) _ana.Busy = false;
     }
 

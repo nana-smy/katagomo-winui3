@@ -280,6 +280,12 @@ public sealed partial class MainWindow : Window
                 Flash("引擎还在初始化，就绪后再点一次 AI 走");
                 return;
             }
+            // 关键：走子前必须把 kata-analyze 彻底停掉。分析在跑时它自己会不断输出
+            // info 行，并且被打断时也会吐一个 "=" 空响应，这个空响应会被下一条 play
+            // 当成自己的应答，导致 play 失败（illegal）检测失灵 —— 引擎局面悄悄少子，
+            // AI 就像“看不见活三”一样乱下。
+            await _engine.StopAnalysisAsync();
+            await Task.Delay(80);   // 让 analyze 的收尾输出排空，随后由 CmdAsync 丢弃
             int countAtStart = _game.Moves.Count;
             var tPos = Stopwatch.StartNew();
             // 每步全量重摆：宁可多几十毫秒，也保证引擎局面与屏幕完全一致
