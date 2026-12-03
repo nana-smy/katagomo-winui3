@@ -61,7 +61,8 @@ public class HashRec
 
 public sealed partial class MainWindow : Window
 {
-    private readonly GtpEngine _engine = new();
+    private readonly GtpEngine _engine = new();   // 专职走子：只跑 clear_board / play / genmove
+    private readonly GtpEngine _ana = new();      // 专职分析：只跑 kata-analyze，独立进程独立通道
     private readonly Game _game = new();
     private readonly ObservableCollection<string> _moveItems = new();
     private readonly ObservableCollection<string> _candItems = new();
@@ -98,6 +99,8 @@ public sealed partial class MainWindow : Window
         _game.TotalMs = _settings.TotalMs;
         _game.Human = _settings.Human;
         _engine.Cfg = _settings.Engine;
+        // 分析引擎单独一份配置：少线程、小缓存，尽量减少和走子引擎抢核显
+        _ana.Cfg = new EngineCfg { Threads = 2, CachePow = 19, Batch = 1, MaxVisits = 0, Style = _settings.Engine.Style };
         ThreadsBox.Value = _engine.Cfg.Threads;
         CachePowBox.Value = _engine.Cfg.CachePow;
         BatchBox.Value = _engine.Cfg.Batch;
@@ -114,6 +117,7 @@ public sealed partial class MainWindow : Window
 
         _engine.NoteChanged += n => DispatcherQueue.TryEnqueue(() => { EngineText.Text = n; });
         _engine.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
+        _ana.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
 
         Root.Loaded += async (_, _) =>
         {
@@ -124,7 +128,7 @@ public sealed partial class MainWindow : Window
             if (_game.Human != 1 && !_game.Over) await AiMoveAsync();
             if (_anaOn) _ = RunAnalysisAsync();
         };
-        Closed += (_, _) => { SaveSettings(); _engine.Stop(); };
+        Closed += (_, _) => { SaveSettings(); _engine.Stop(); _ana.Stop(); };
     }
 
     // ---------- 引擎 ----------
@@ -134,7 +138,18 @@ public sealed partial class MainWindow : Window
         await _engine.StartAsync(_game.Size, _game.Rule);
         EngineText.Text = _engine.Note;
         _anaPosKey = "";                       // 就绪后重新分析当前局面
-        if (_anaOn && !_busy && !_game.Over) _ = RunAnalysisAsync();
+        _ = StartAnaEngineAsync();             // 分析引擎后台起，不拖慢首手
+    }
+
+    private async Task StartAnaEngineAsync()
+    {
+        try
+        {
+            await _ana.StartAsync(_game.Size, _game.Rule);
+            _anaPosKey = "";
+            if (_anaOn && !_busy && !_game.Over) _ = RunAnalysisAsync();
+        }
+        catch { }
     }
 
     // ---------- 新局 ----------
@@ -186,7 +201,7 @@ public sealed partial class MainWindow : Window
         };
         if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
 
-        await _engine.StopAnalysisAsync();
+        await _ana.StopAnalysisAsync();
         _anaPosKey = "";
         _game.Reset((int)((ComboBoxItem)sizeBox.SelectedItem).Tag, (RuleKind)(int)((ComboBoxItem)ruleBox.SelectedItem).Tag,
             (int)((ComboBoxItem)sideBox.SelectedItem).Tag, _settings.PerMoveMs, _settings.TotalMs);
@@ -284,8 +299,8 @@ public sealed partial class MainWindow : Window
             // info 行，并且被打断时也会吐一个 "=" 空响应，这个空响应会被下一条 play
             // 当成自己的应答，导致 play 失败（illegal）检测失灵 —— 引擎局面悄悄少子，
             // AI 就像“看不见活三”一样乱下。
-            await _engine.StopAnalysisAsync();
-            await Task.Delay(80);   // 让 analyze 的收尾输出排空，随后由 CmdAsync 丢弃
+            await _ana.StopAnalysisAsync();
+            await Task.Delay(20);   // 让 analyze 的收尾输出排空，随后由 CmdAsync 丢弃
             int countAtStart = _game.Moves.Count;
             var tPos = Stopwatch.StartNew();
             // 每步全量重摆：宁可多几十毫秒，也保证引擎局面与屏幕完全一致
@@ -302,10 +317,10 @@ public sealed partial class MainWindow : Window
             int x = pt.Value.x, y = pt.Value.y;
             if (_blocked.Contains((x, y)))
             {
-                await _engine.StartAnalysisAsync(120);
+                await _ana.StartAnalysisAsync(120);
                 await Task.Delay(800);
-                await _engine.StopAnalysisAsync();
-                foreach (var mv in _engine.Ana.Moves)
+                await _ana.StopAnalysisAsync();
+                foreach (var mv in _ana.Ana.Moves)
                 {
                     var q = GtpEngine.ParseGtpPoint(mv.Move, _game.Size);
                     if (q != null && !_blocked.Contains(q.Value) && _game.BuildBoard(_game.Moves.Count).At(q.Value.x, q.Value.y) == 0)
@@ -319,7 +334,7 @@ public sealed partial class MainWindow : Window
             if (err != null) return;
             _engine.NotePlayed(x, y, _game.Size);   // genmove 已改变引擎局面，缓存同步
             _game.Moves[^1].Ms = ms;
-            int anaVisits = _engine.Ana.Visits;
+            int anaVisits = _ana.Ana.Visits;
             string vis = anaVisits > 0 ? anaVisits.ToString("N0") : "?";
             App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
             _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒 · {vis} 节点";
@@ -499,7 +514,7 @@ public sealed partial class MainWindow : Window
         _syncing = true; AnaToggle.IsChecked = on; _syncing = false;
         if (!on)
         {
-            await _engine.StopAnalysisAsync();
+            await _ana.StopAnalysisAsync();
             _candItems.Clear();
             AnaHead.Text = "胜率 — · 目数 — · 访问 —";
             Redraw();
@@ -514,12 +529,12 @@ public sealed partial class MainWindow : Window
         try
         {
             string key = $"{_game.Size}|{_game.ViewCount}|{string.Join(",", _game.Moves.Take(_game.ViewCount).Select(m => m.X + "," + m.Y))}";
-            if (_anaPosKey == key && _engine.Running) return;
-            if (!_engine.Running) { _anaPosKey = ""; AnaHead.Text = "引擎初始化中…"; return; }
+            if (_anaPosKey == key && _ana.Running) return;
+            if (!_ana.Running) { AnaHead.Text = "分析引擎准备中…"; return; }
             _anaPosKey = key;
-            await _engine.StopAnalysisAsync();
-            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
-            var r = await _engine.StartAnalysisAsync(150);
+            await _ana.StopAnalysisAsync();
+            await _ana.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            var r = await _ana.StartAnalysisAsync(150);
             App.Log("analysis start -> " + (r.Length == 0 ? "sent" : r));
         }
         finally { _anaRunning = false; }
@@ -531,7 +546,7 @@ public sealed partial class MainWindow : Window
         long now = DateTime.UtcNow.Ticks;
         if (now - _lastAnaUi < TimeSpan.FromMilliseconds(900).Ticks) return;
         _lastAnaUi = now;
-        var a = _engine.Ana;
+        var a = _ana.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
         double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
         AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}";
@@ -558,12 +573,12 @@ public sealed partial class MainWindow : Window
         {
             AnaHead.Text = "正在寻找平衡点…";
             await _engine.StartAsync(_game.Size, _game.Rule);
-            await _engine.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
-            await _engine.StopAnalysisAsync();
-            await _engine.StartAnalysisAsync(100);
+            await _ana.PositionAsync(_game.Size, _game.Moves.Take(_game.ViewCount));
+            await _ana.StopAnalysisAsync();
+            await _ana.StartAnalysisAsync(100);
             await Task.Delay(2500);
-            await _engine.StopAnalysisAsync();
-            var a = _engine.Ana;
+            await _ana.StopAnalysisAsync();
+            var a = _ana.Ana;
             MoveInfo? best = null; double bd = 9;
             foreach (var m in a.Moves)
             {
@@ -639,8 +654,9 @@ public sealed partial class MainWindow : Window
 
     private async Task EngineApplyAsync()
     {
-        await _engine.StopAnalysisAsync();
+        await _ana.StopAnalysisAsync();
         _engine.Stop();
+        _ana.Stop();
         await StartEngineAsync();
         if (_anaOn) await RunAnalysisAsync();
     }
@@ -981,11 +997,11 @@ public sealed partial class MainWindow : Window
             ShowCoord = _settings.ShowCoord, ShowNum = _settings.ShowNum, ShowLast = true,
             Blocked = _blocked, Forbidden = _forbidden, Hover = _hover,
         };
-        if (_anaOn && _engine.Ana.Busy)
+        if (_anaOn && _ana.Ana.Busy)
         {
             int side = _game.ViewCount % 2 == 0 ? 1 : 2;
             int k = 0;
-            foreach (var m in _engine.Ana.Moves.Take(8))
+            foreach (var m in _ana.Ana.Moves.Take(8))
             {
                 var pt = GtpEngine.ParseGtpPoint(m.Move, _game.Size);
                 if (pt == null || board.At(pt.Value.x, pt.Value.y) != 0) continue;
