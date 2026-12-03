@@ -223,7 +223,7 @@
     <Grid x:Name="DrawerHost" Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="3"
           Visibility="Collapsed">
       <Rectangle Fill="#66000000" PointerPressed="DrawerMask_Pressed" />
-      <Border HorizontalAlignment="Right" Width="440" Background="{ThemeResource LayerFillColorDefaultBrush}"
+      <Border HorizontalAlignment="Right" Width="440" Background="#FFF7F7F9"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
         <Grid RowDefinitions="Auto,*">
           <Grid Grid.Row="0" Padding="16,12" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
@@ -337,12 +337,18 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
-                  <ComboBox Grid.Column="0" x:Name="StyleBox" Header="棋风" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="稳健" />
-                    <ComboBoxItem Content="普通" />
-                    <ComboBoxItem Content="激进" />
-                  </ComboBox>
-                  <NumberBox Grid.Column="1" x:Name="MaxVisitsBox" Header="每步最多节点（0 不限）" Value="0" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Inline" />
+                  <NumberBox Grid.Column="0" x:Name="MaxVisitsBox" Header="每步最多节点（0 不限）" Value="0" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Inline" />
+                </Grid>
+                <TextBlock Text="棋风" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <ToggleButton Grid.Column="0" x:Name="StyleSolidBtn" Content="稳健" Click="StyleBtn_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <ToggleButton Grid.Column="1" x:Name="StyleNormalBtn" Content="普通" Click="StyleBtn_Click" HorizontalAlignment="Stretch" Padding="0,6" />
+                  <ToggleButton Grid.Column="2" x:Name="StyleSharpBtn" Content="激进" Click="StyleBtn_Click" HorizontalAlignment="Stretch" Padding="0,6" />
                 </Grid>
                 <Button Content="应用并重启引擎" Click="EngineApply_Click" HorizontalAlignment="Stretch" Padding="0,6" />
                 <TextBlock x:Name="EngineText" Text="引擎未启动" FontSize="12" TextWrapping="Wrap"
