@@ -67,7 +67,7 @@
           <Rectangle Height="1" Width="44" Fill="{ThemeResource CardStrokeColorDefaultBrush}" Margin="0,6" />
 
           <ToggleButton x:Name="AnaToggle" Content="分析" Width="64" Padding="0,8" FontSize="12"
-                        IsChecked="True" Click="AnaToggle_Click" ToolTipService.ToolTip="引擎实时分析" />
+                        Click="AnaToggle_Click" ToolTipService.ToolTip="引擎实时分析" />
           <Button Click="Balance_Click" Content="平衡点" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="找最接近五五开的点" />
           <Button Click="AnaClear_Click" Content="清标记" Width="64" Padding="0,8" FontSize="12" ToolTipService.ToolTip="清除棋盘上的候选标记" />
 

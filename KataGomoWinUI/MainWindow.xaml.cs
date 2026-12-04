@@ -79,7 +79,8 @@ public sealed partial class MainWindow : Window
     private Dictionary<string, List<BookEntry>> _book = LoadBook();
     private List<RecordRec> _records = LoadRecords();
 
-    private bool _busy, _anaOn = true, _anaRunning, _syncing, _rendering, _renderDirty;
+    private bool _busy, _anaOn = false, _anaRunning, _syncing, _rendering, _renderDirty;
+    private readonly SemaphoreSlim _anaGate = new(1, 1);   // 分析引擎串行闸：实时分析 / 逐手记录 二选一
     private string _anaPosKey = "";
     private int _renderVersion;
     private long _lastAnaUi;
@@ -266,6 +267,7 @@ public sealed partial class MainWindow : Window
         var err = _game.Apply(x, y);
         if (err != null) { Flash(err); return; }
         RecordBookResult();
+        _ = RecordPlyAsync(_game.Moves.Count);
         RefreshAll();
         if (!_game.Over && _game.Human != 0) await AiMoveAsync();
     }
@@ -337,6 +339,7 @@ public sealed partial class MainWindow : Window
             var err = _game.Apply(x, y);
             if (err != null) return;
             _engine.NotePlayed(x, y, _game.Size);   // genmove 已改变引擎局面，缓存同步
+            _ = RecordPlyAsync(_game.Moves.Count);
             _game.Moves[^1].Ms = ms;
             int anaVisits = _ana.Ana.Visits;
             string vis = anaVisits > 0 ? anaVisits.ToString("N0") : "?";
@@ -530,6 +533,7 @@ public sealed partial class MainWindow : Window
     {
         if (!_anaOn || _anaRunning || _busy) return;
         _anaRunning = true;
+        await _anaGate.WaitAsync();
         try
         {
             string key = $"{_game.Size}|{_game.ViewCount}|{string.Join(",", _game.Moves.Take(_game.ViewCount).Select(m => m.X + "," + m.Y))}";
@@ -541,7 +545,50 @@ public sealed partial class MainWindow : Window
             var r = await _ana.StartAnalysisAsync(150);
             App.Log("analysis start -> " + (r.Length == 0 ? "sent" : r));
         }
-        finally { _anaRunning = false; }
+        finally { _anaGate.Release(); _anaRunning = false; }
+    }
+
+    /// <summary>
+    /// 逐手胜率记录：实时分析关闭时，用分析引擎对“刚落子后的局面”快算一帧，
+    /// 把手数 → 黑方胜率 写进曲线。只花 ~0.5 秒，且和走子引擎是两个进程，不拖慢落子。
+    /// </summary>
+    private async Task RecordPlyAsync(int ply)
+    {
+        if (_anaOn || ply <= 0 || !_ana.Running || ply > _game.Moves.Count) return;
+        if (_wrByPly.ContainsKey(ply)) return;
+        await _anaGate.WaitAsync();
+        try
+        {
+            if (_anaOn || !_ana.Running || ply > _game.Moves.Count) return;
+            await _ana.StopAnalysisAsync();
+            await _ana.PositionAsync(_game.Size, _game.Moves.Take(ply));
+            await _ana.StartAnalysisAsync(100);
+            bool got = false;
+            for (int i = 0; i < 16; i++)
+            {
+                await Task.Delay(45);
+                if (_ana.Ana.Busy && _ana.Ana.Visits > 0) { got = true; break; }
+            }
+            if (got)
+            {
+                double wr = _ana.Ana.Winrate;
+                int side = ply % 2 == 0 ? 1 : 2;
+                _wrByPly[ply] = side == 1 ? wr : 1 - wr;
+            }
+            await _ana.StopAnalysisAsync();
+        }
+        catch { }
+        finally { _anaGate.Release(); }
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_anaOn && ply == _game.Moves.Count && _wrByPly.TryGetValue(ply, out double cur))
+            {
+                WrBar.Value = cur;
+                WrText.Text = $"{cur:0.0}%";
+                AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {_ana.Ana.Visits}";
+            }
+            DrawWrChart();
+        });
     }
 
     private void UpdateAnalysisUi()
@@ -590,10 +637,13 @@ public sealed partial class MainWindow : Window
         });
         int total = Math.Max(10, _game.Moves.Count);
         var pts = new PointCollection();
-        for (int i = 0; i <= _game.Moves.Count; i++)
+        double last = 50.0;                       // 开局均势作起点
+        var known = new SortedDictionary<int, double>(_wrByPly);
+        int maxPly = Math.Max(known.Count > 0 ? known.Keys.Max() : 0, _game.Moves.Count);
+        for (int i = 0; i <= maxPly; i++)
         {
-            if (!_wrByPly.TryGetValue(i, out double wr)) continue;
-            pts.Add(new Point(i / (double)total * w, h - wr / 100.0 * h));
+            if (known.TryGetValue(i, out double wr)) last = wr;
+            pts.Add(new Point(i / (double)Math.Max(10, maxPly) * w, h - last / 100.0 * h));
         }
         if (pts.Count >= 2)
         {
