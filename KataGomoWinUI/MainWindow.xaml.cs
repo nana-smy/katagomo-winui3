@@ -433,6 +433,7 @@ public sealed partial class MainWindow : Window
         _game.Ply = v; _game.Editing = false;
         _solveLines.Clear(); _balancePt = null;
         RefreshAll();
+        SyncWrFromHistory(v);
         _ = ResyncEngineAsync();
     }
 
