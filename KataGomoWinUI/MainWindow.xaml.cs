@@ -257,11 +257,17 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_busy || _game.Over) return;
+        bool reviewing = _game.Ply < _game.Moves.Count;
+        if (_busy) return;
+        if (_game.Over && !reviewing) { Flash("对局已结束；先点“上一步”回到历史再落子"); return; }
         int side = _game.Side;
         if (_game.Human != 0 && side != _game.Human) { Flash("还没轮到你"); return; }
-        if (_game.Ply < _game.Moves.Count)
+        if (reviewing)
+        {
             _game.Moves.RemoveRange(_game.Ply, _game.Moves.Count - _game.Ply);
+            PruneWrAfter(_game.Ply);
+            if (_game.Over) { _game.Result = ""; _solveLines.Clear(); _balancePt = null; }
+        }
         if (_game.Rule == RuleKind.Renju && side == 1 && board.Forbidden(x, y).forbidden) { Flash("禁手点：" + board.Forbidden(x, y).why); return; }
         if (board.At(x, y) != 0) return;
 
@@ -449,7 +455,33 @@ public sealed partial class MainWindow : Window
         _game.Ply = v; _game.Editing = false;
         _solveLines.Clear(); _balancePt = null;
         RefreshAll();
+        SyncWrFromHistory(v);
         _ = ResyncEngineAsync();
+    }
+
+    /// <summary>复盘到某一手时，把右侧胜率切回那一手的记录值（没记录就显示均势）。</summary>
+    private void SyncWrFromHistory(int ply)
+    {
+        if (_anaOn) return;                    // 实时分析开着时由分析结果覆盖
+        if (_wrByPly.TryGetValue(ply, out double v) && ply > 0)
+        {
+            WrText.Text = $"{v:0.0}%";
+            WrBar.Value = v;
+            AnaHead.Text = $"胜率 {v:0.0}% · 复盘第 {ply} 手";
+        }
+        else
+        {
+            WrText.Text = "50.0%";
+            WrBar.Value = 50;
+            AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+        }
+    }
+
+    /// <summary>从某手继续时，丢掉后面分支的胜率点。</summary>
+    private void PruneWrAfter(int ply)
+    {
+        foreach (var k in _wrByPly.Keys.Where(k => k > ply).ToList()) _wrByPly.Remove(k);
+        DrawWrChart();
     }
 
     // ---------- 模式 / 执子 / 用时 ----------
@@ -1020,7 +1052,7 @@ public sealed partial class MainWindow : Window
 
     private void UpdateStatus()
     {
-        if (_game.Over)
+        if (_game.Over && _game.Ply >= _game.Moves.Count)
         {
             TurnText.Text = "对局结束 · " + _game.ResultText();
             StatusPill.Text = _game.ResultText();
