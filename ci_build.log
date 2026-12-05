@@ -1,0 +1,419 @@
+  Determining projects to restore...
+  Restored D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj (in 15.65 sec).
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(173,20): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(314,22): warning CS0219: The variable 'got' is assigned but its value is never used [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(386,38): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(49,26): warning CS8618: Non-nullable field '_posTags' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable. [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(173,20): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(314,22): warning CS0219: The variable 'got' is assigned but its value is never used [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(386,38): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\GtpEngine.cs(49,26): warning CS8618: Non-nullable field '_posTags' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable. [D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\KataGomoWinUI.csproj]
+  KataGomoWinUI -> D:\a\katagomo-winui3\katagomo-winui3\KataGomoWinUI\bin\Release\net8.0-windows10.0.19041.0\win-x64\KataGomoWinUI.dll
+  KataGomoWinUI -> D:\a\katagomo-winui3\katagomo-winui3\out\
+exitcode=0
+
+Name                                                                        Length
+----                                                                        ------
+af-ZA                                                                       
+am-ET                                                                       
+ar-SA                                                                       
+as-IN                                                                       
+az-Latn-AZ                                                                  
+bg-BG                                                                       
+bn-IN                                                                       
+bs-Latn-BA                                                                  
+ca-ES                                                                       
+ca-Es-VALENCIA                                                              
+cs-CZ                                                                       
+cy-GB                                                                       
+da-DK                                                                       
+de-DE                                                                       
+el-GR                                                                       
+en-GB                                                                       
+en-us                                                                       
+es-ES                                                                       
+es-MX                                                                       
+et-EE                                                                       
+eu-ES                                                                       
+fa-IR                                                                       
+fi-FI                                                                       
+fil-PH                                                                      
+fr-CA                                                                       
+fr-FR                                                                       
+ga-IE                                                                       
+gd-gb                                                                       
+gl-ES                                                                       
+gu-IN                                                                       
+he-IL                                                                       
+hi-IN                                                                       
+hr-HR                                                                       
+hu-HU                                                                       
+hy-AM                                                                       
+id-ID                                                                       
+is-IS                                                                       
+it-IT                                                                       
+ja-JP                                                                       
+ka-GE                                                                       
+kk-KZ                                                                       
+km-KH                                                                       
+kn-IN                                                                       
+ko-KR                                                                       
+kok-IN                                                                      
+lb-LU                                                                       
+lo-LA                                                                       
+lt-LT                                                                       
+lv-LV                                                                       
+mi-NZ                                                                       
+Microsoft.UI.Xaml                                                           
+mk-MK                                                                       
+ml-IN                                                                       
+mr-IN                                                                       
+ms-MY                                                                       
+mt-MT                                                                       
+nb-NO                                                                       
+ne-NP                                                                       
+nl-NL                                                                       
+nn-NO                                                                       
+NpuDetect                                                                   
+or-IN                                                                       
+pa-IN                                                                       
+pl-PL                                                                       
+pt-BR                                                                       
+pt-PT                                                                       
+quz-PE                                                                      
+ro-RO                                                                       
+ru-RU                                                                       
+sk-SK                                                                       
+sl-SI                                                                       
+sq-AL                                                                       
+sr-Cyrl-BA                                                                  
+sr-Cyrl-RS                                                                  
+sr-Latn-RS                                                                  
+sv-SE                                                                       
+ta-IN                                                                       
+te-IN                                                                       
+th-TH                                                                       
+tr-TR                                                                       
+tt-RU                                                                       
+ug-CN                                                                       
+uk-UA                                                                       
+ur-PK                                                                       
+uz-Latn-UZ                                                                  
+vi-VN                                                                       
+zh-CN                                                                       
+zh-TW                                                                       
+clretwrc.dll                                                                310568
+clrgc.dll                                                                   667944
+clrjit.dll                                                                  1777960
+coreclr.dll                                                                 4995880
+CoreMessagingXP.dll                                                         1042464
+createdump.exe                                                              71512
+dcompi.dll                                                                  1652768
+dwmcorei.dll                                                                2848840
+DwmSceneI.dll                                                               2365512
+DWriteCore.dll                                                              3022904
+hostfxr.dll                                                                 366376
+hostpolicy.dll                                                              406824
+KataGomoWinUI.deps.json                                                     36669
+KataGomoWinUI.dll                                                           267776
+KataGomoWinUI.exe                                                           275968
+KataGomoWinUI.pdb                                                           71496
+KataGomoWinUI.runtimeconfig.json                                            429
+marshal.dll                                                                 505928
+Microsoft.CSharp.dll                                                        1005392
+Microsoft.DiaSymReader.Native.amd64.dll                                     2387256
+Microsoft.DirectManipulation.dll                                            657440
+Microsoft.Foundation.winmd                                                  11808
+Microsoft.Graphics.Display.dll                                              227360
+Microsoft.Graphics.Imaging.dll                                              131104
+Microsoft.Graphics.Imaging.Projection.dll                                   27208
+Microsoft.Graphics.Imaging.winmd                                            13856
+Microsoft.Graphics.ImagingInternal.ImageObjectRemover.winmd                 12320
+Microsoft.Graphics.ImagingInternal.winmd                                    16456
+Microsoft.Graphics.Internal.Imaging.winmd                                   17440
+Microsoft.Graphics.winmd                                                    23112
+Microsoft.InputStateManager.dll                                             444448
+Microsoft.InteractiveExperiences.Projection.dll                             1609760
+Microsoft.Internal.FrameworkUdk.dll                                         1021320
+Microsoft.Security.Authentication.OAuth.Projection.dll                      80928
+Microsoft.Security.Authentication.OAuth.winmd                               24608
+Microsoft.UI.Composition.OSSupport.dll                                      67616
+Microsoft.UI.dll                                                            174112
+Microsoft.UI.Input.dll                                                      1673248
+Microsoft.UI.pri                                                            101552
+Microsoft.UI.Text.winmd                                                     35360
+Microsoft.UI.Windowing.Core.dll                                             538656
+Microsoft.UI.Windowing.dll                                                  546888
+Microsoft.UI.winmd                                                          316448
+Microsoft.UI.Xaml.Controls.dll                                              6579264
+Microsoft.UI.Xaml.Controls.pri                                              1251544
+Microsoft.ui.xaml.dll                                                       15046728
+Microsoft.UI.Xaml.Internal.dll                                              935456
+Microsoft.UI.Xaml.Phone.dll                                                 1099296
+Microsoft.ui.xaml.resources.19h1.dll                                        566344
+Microsoft.ui.xaml.resources.common.dll                                      55328
+Microsoft.UI.Xaml.winmd                                                     1626144
+Microsoft.VisualBasic.Core.dll                                              1247016
+Microsoft.VisualBasic.dll                                                   17192
+Microsoft.Web.WebView2.Core.dll                                             773712
+Microsoft.Web.WebView2.Core.Projection.dll                                  666176
+Microsoft.Win32.Primitives.dll                                              15184
+Microsoft.Win32.Registry.dll                                                120656
+Microsoft.Windows.AI.ContentModerationInternal.winmd                        13384
+Microsoft.Windows.AI.ContentSafety.dll                                      96288
+Microsoft.Windows.AI.ContentSafety.Projection.dll                           36896
+Microsoft.Windows.AI.ContentSafety.winmd                                    15904
+Microsoft.Windows.AI.Foundation.winmd                                       12832
+Microsoft.Windows.AI.FoundationInternal.winmd                               12832
+Microsoft.Windows.AI.GenerativeInternal.winmd                               20040
+Microsoft.Windows.AI.Imaging.dll                                            591944
+Microsoft.Windows.AI.Imaging.Projection.dll                                 84000
+Microsoft.Windows.AI.Imaging.winmd                                          21536
+Microsoft.Windows.AI.Projection.dll                                         24608
+Microsoft.Windows.AI.Text.dll                                               454176
+Microsoft.Windows.AI.Text.Projection.dll                                    65056
+Microsoft.Windows.AI.Text.winmd                                             17992
+Microsoft.Windows.AI.winmd                                                  12872
+Microsoft.Windows.ApplicationModel.Background.Projection.dll                25632
+Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.dll           79904
+Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.winmd         12832
+Microsoft.Windows.ApplicationModel.Background.winmd                         13856
+Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll         44056
+Microsoft.Windows.ApplicationModel.DynamicDependency.winmd                  18464
+Microsoft.Windows.ApplicationModel.Resources.dll                            157256
+Microsoft.Windows.ApplicationModel.Resources.Projection.dll                 69152
+Microsoft.Windows.ApplicationModel.Resources.winmd                          19528
+Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll         47136
+Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd                  19488
+Microsoft.Windows.AppLifecycle.Projection.dll                               41032
+Microsoft.Windows.AppLifecycle.winmd                                        17440
+Microsoft.Windows.AppNotifications.Builder.Projection.dll                   68640
+Microsoft.Windows.AppNotifications.Builder.winmd                            24608
+Microsoft.Windows.AppNotifications.Projection.dll                           62024
+Microsoft.Windows.AppNotifications.winmd                                    20000
+Microsoft.Windows.BadgeNotifications.Projection.dll                         24608
+Microsoft.Windows.BadgeNotifications.winmd                                  13384
+Microsoft.Windows.Globalization.winmd                                       12832
+Microsoft.Windows.Internal.Vision.winmd                                     14368
+Microsoft.Windows.Management.Deployment.Projection.dll                      134688
+Microsoft.Windows.Management.Deployment.winmd                               36384
+Microsoft.Windows.Media.Capture.Projection.dll                              37920
+Microsoft.Windows.Media.Capture.winmd                                       16416
+Microsoft.Windows.Private.Workloads.SessionManager.winmd                    13856
+Microsoft.Windows.PrivateCommon.winmd                                       15392
+Microsoft.Windows.PushNotifications.Projection.dll                          45088
+Microsoft.Windows.PushNotifications.winmd                                   15944
+Microsoft.Windows.SDK.NET.dll                                               24877600
+Microsoft.Windows.Security.AccessControl.Projection.dll                     21536
+Microsoft.Windows.Security.AccessControl.winmd                              12872
+Microsoft.Windows.SemanticSearch.winmd                                      13384
+Microsoft.Windows.Storage.Projection.dll                                    37448
+Microsoft.Windows.Storage.winmd                                             15936
+Microsoft.Windows.System.Power.Projection.dll                               35360
+Microsoft.Windows.System.Power.winmd                                        17440
+Microsoft.Windows.System.Projection.dll                                     28704
+Microsoft.Windows.System.winmd                                              13856
+Microsoft.Windows.Vision.winmd                                              12320
+Microsoft.Windows.VisionInternal.winmd                                      15432
+Microsoft.Windows.Widgets.dll                                               2282040
+Microsoft.Windows.Widgets.Projection.dll                                    165928
+Microsoft.Windows.Widgets.winmd                                             35896
+Microsoft.Windows.Workloads.dll                                             436256
+Microsoft.Windows.Workloads.Resources_ec.dll                                172064
+Microsoft.Windows.Workloads.Resources.dll                                   162848
+Microsoft.Windows.Workloads.winmd                                           11848
+Microsoft.WindowsAppRuntime.Bootstrap.dll                                   396320
+Microsoft.WindowsAppRuntime.Bootstrap.Net.dll                               16928
+Microsoft.WindowsAppRuntime.dll                                             1983000
+Microsoft.WindowsAppRuntime.Insights.Resource.dll                           34336
+Microsoft.WinUI.dll                                                         7304776
+MRM.dll                                                                     304672
+mscordaccore_amd64_amd64_8.0.3426.52217.dll                                 1348992
+mscordaccore.dll                                                            1348992
+mscordbi.dll                                                                1233792
+mscorlib.dll                                                                59216
+mscorrc.dll                                                                 136488
+msquic.dll                                                                  540480
+netstandard.dll                                                             100648
+PushNotificationsLongRunningTask.ProxyStub.dll                              34888
+resources.pri                                                               1354160
+RestartAgent.exe                                                            78400
+SessionHandleIPCProxyStub.dll                                               38944
+System.AppContext.dll                                                       15184
+System.Buffers.dll                                                          15144
+System.Collections.Concurrent.dll                                           276264
+System.Collections.dll                                                      259880
+System.Collections.Immutable.dll                                            837416
+System.Collections.NonGeneric.dll                                           104232
+System.Collections.Specialized.dll                                          104232
+System.ComponentModel.Annotations.dll                                       198440
+System.ComponentModel.DataAnnotations.dll                                   16720
+System.ComponentModel.dll                                                   30544
+System.ComponentModel.EventBasedAsync.dll                                   46888
+System.ComponentModel.Primitives.dll                                        79656
+System.ComponentModel.TypeConverter.dll                                     747344
+System.Configuration.dll                                                    19280
+System.Console.dll                                                          173864
+System.Core.dll                                                             23376
+System.Data.Common.dll                                                      2860840
+System.Data.DataSetExtensions.dll                                           15656
+System.Data.dll                                                             24872
+System.Diagnostics.Contracts.dll                                            16208
+System.Diagnostics.Debug.dll                                                15656
+System.Diagnostics.DiagnosticSource.dll                                     415528
+System.Diagnostics.FileVersionInfo.dll                                      46928
+System.Diagnostics.Process.dll                                              337704
+System.Diagnostics.StackTrace.dll                                           46888
+System.Diagnostics.TextWriterTraceListener.dll                              67408
+System.Diagnostics.Tools.dll                                                15144
+System.Diagnostics.TraceSource.dll                                          145192
+System.Diagnostics.Tracing.dll                                              16208
+System.dll                                                                  49960
+System.Drawing.dll                                                          20264
+System.Drawing.Primitives.dll                                               132904
+System.Dynamic.Runtime.dll                                                  16168
+System.Formats.Asn1.dll                                                     243536
+System.Formats.Tar.dll                                                      292648
+System.Globalization.Calendars.dll                                          15696
+System.Globalization.dll                                                    15656
+System.Globalization.Extensions.dll                                         15144
+System.IO.Compression.Brotli.dll                                            83752
+System.IO.Compression.dll                                                   264016
+System.IO.Compression.FileSystem.dll                                        15144
+System.IO.Compression.Native.dll                                            828200
+System.IO.Compression.ZipFile.dll                                           55120
+System.IO.dll                                                               15656
+System.IO.FileSystem.AccessControl.dll                                      104232
+System.IO.FileSystem.dll                                                    15656
+System.IO.FileSystem.DriveInfo.dll                                          55080
+System.IO.FileSystem.Primitives.dll                                         15184
+System.IO.FileSystem.Watcher.dll                                            87888
+System.IO.IsolatedStorage.dll                                               91984
+System.IO.MemoryMappedFiles.dll                                             83752
+System.IO.Pipes.AccessControl.dll                                           16168
+System.IO.Pipes.dll                                                         165672
+System.IO.UnmanagedMemoryStream.dll                                         15144
+System.Linq.dll                                                             542504
+System.Linq.Expressions.dll                                                 3675944
+System.Linq.Parallel.dll                                                    804648
+System.Linq.Queryable.dll                                                   173864
+System.Memory.dll                                                           157520
+System.Net.dll                                                              17192
+System.Net.Http.dll                                                         1734440
+System.Net.Http.Json.dll                                                    128808
+System.Net.HttpListener.dll                                                 550696
+System.Net.Mail.dll                                                         431952
+System.Net.NameResolution.dll                                               112464
+System.Net.NetworkInformation.dll                                           157480
+System.Net.Ping.dll                                                         96040
+System.Net.Primitives.dll                                                   231208
+System.Net.Quic.dll                                                         288592
+System.Net.Requests.dll                                                     345896
+System.Net.Security.dll                                                     669520
+System.Net.ServicePoint.dll                                                 46888
+System.Net.Sockets.dll                                                      546640
+System.Net.WebClient.dll                                                    169768
+System.Net.WebHeaderCollection.dll                                          67368
+System.Net.WebProxy.dll                                                     42792
+System.Net.WebSockets.Client.dll                                            100136
+System.Net.WebSockets.dll                                                   190248
+System.Numerics.dll                                                         15184
+System.Numerics.Vectors.dll                                                 15656
+System.ObjectModel.dll                                                      79656
+System.Private.CoreLib.dll                                                  13174568
+System.Private.DataContractSerialization.dll                                2082640
+System.Private.Uri.dll                                                      259880
+System.Private.Xml.dll                                                      7997264
+System.Private.Xml.Linq.dll                                                 403280
+System.Reflection.DispatchProxy.dll                                         75560
+System.Reflection.dll                                                       16208
+System.Reflection.Emit.dll                                                  128848
+System.Reflection.Emit.ILGeneration.dll                                     15696
+System.Reflection.Emit.Lightweight.dll                                      15696
+System.Reflection.Extensions.dll                                            15184
+System.Reflection.Metadata.dll                                              1115944
+System.Reflection.Primitives.dll                                            15696
+System.Reflection.TypeExtensions.dll                                        42792
+System.Resources.Reader.dll                                                 15184
+System.Resources.ResourceManager.dll                                        15656
+System.Resources.Writer.dll                                                 50984
+System.Runtime.CompilerServices.Unsafe.dll                                  15144
+System.Runtime.CompilerServices.VisualC.dll                                 30504
+System.Runtime.dll                                                          43304
+System.Runtime.Extensions.dll                                               17704
+System.Runtime.Handles.dll                                                  15144
+System.Runtime.InteropServices.dll                                          96040
+System.Runtime.InteropServices.JavaScript.dll                               50984
+System.Runtime.InteropServices.RuntimeInformation.dll                       15144
+System.Runtime.Intrinsics.dll                                               16680
+System.Runtime.Loader.dll                                                   15656
+System.Runtime.Numerics.dll                                                 329552
+System.Runtime.Serialization.dll                                            16680
+System.Runtime.Serialization.Formatters.dll                                 309032
+System.Runtime.Serialization.Json.dll                                       15656
+System.Runtime.Serialization.Primitives.dll                                 38736
+System.Runtime.Serialization.Xml.dll                                        16680
+System.Security.AccessControl.dll                                           231248
+System.Security.Claims.dll                                                  100136
+System.Security.Cryptography.Algorithms.dll                                 17192
+System.Security.Cryptography.Cng.dll                                        16208
+System.Security.Cryptography.Csp.dll                                        15656
+System.Security.Cryptography.dll                                            2049832
+System.Security.Cryptography.Encoding.dll                                   15656
+System.Security.Cryptography.OpenSsl.dll                                    15144
+System.Security.Cryptography.Primitives.dll                                 15696
+System.Security.Cryptography.X509Certificates.dll                           16680
+System.Security.dll                                                         18216
+System.Security.Principal.dll                                               15144
+System.Security.Principal.Windows.dll                                       186152
+System.Security.SecureString.dll                                            15144
+System.ServiceModel.Web.dll                                                 16680
+System.ServiceProcess.dll                                                   15656
+System.Text.Encoding.CodePages.dll                                          861992
+System.Text.Encoding.dll                                                    15656
+System.Text.Encoding.Extensions.dll                                         15696
+System.Text.Encodings.Web.dll                                               132904
+System.Text.Json.dll                                                        1500968
+System.Text.RegularExpressions.dll                                          1021736
+System.Threading.Channels.dll                                               132904
+System.Threading.dll                                                        83752
+System.Threading.Overlapped.dll                                             15656
+System.Threading.Tasks.Dataflow.dll                                         489296
+System.Threading.Tasks.dll                                                  16680
+System.Threading.Tasks.Extensions.dll                                       15656
+System.Threading.Tasks.Parallel.dll                                         132944
+System.Threading.Thread.dll                                                 15696
+System.Threading.ThreadPool.dll                                             15696
+System.Threading.Timer.dll                                                  15144
+System.Transactions.dll                                                     16168
+System.Transactions.Local.dll                                               661288
+System.ValueTuple.dll                                                       15144
+System.Web.dll                                                              15144
+System.Web.HttpUtility.dll                                                  59216
+System.Windows.dll                                                          15656
+System.Xml.dll                                                              23336
+System.Xml.Linq.dll                                                         15656
+System.Xml.ReaderWriter.dll                                                 21800
+System.Xml.Serialization.dll                                                16208
+System.Xml.XDocument.dll                                                    15656
+System.Xml.XmlDocument.dll                                                  15656
+System.Xml.XmlSerializer.dll                                                17704
+System.Xml.XPath.dll                                                        15656
+System.Xml.XPath.XDocument.dll                                              30504
+WebView2Loader.dll                                                          165968
+WindowsAppRuntime.DeploymentExtensions.OneCore.dll                          395184
+WindowsAppRuntime.png                                                       232
+WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll 45488
+WindowsAppSdk.AppxDeploymentExtensions.Desktop.dll                          636336
+WindowsBase.dll                                                             16208
+WinRT.Runtime.dll                                                           528944
+WinUIEdit.dll                                                               3420704
+workloads.365.json                                                          10492
+workloads.j32.json                                                          14844
+workloads.json                                                              10278
+workloads.lnl.json                                                          14837
+workloads.qnn.json                                                          14844
+workloads.stx.json                                                          14837
+wuceffectsi.dll                                                             497696
+
+run=58 commit=a0fec180d05b6c9425132c97c883a26b58efa2ac
