@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -232,9 +233,12 @@ public class GtpEngine
             {
                 var line = await proc.StandardOutput.ReadLineAsync();
                 if (line == null) break;
-                line = line.Trim();
-                if (line.Length == 0) continue;
+                line = line.TrimEnd('\r');
                 if (line.StartsWith("info ")) { ParseInfo(line); continue; }
+                // 空行不能丢：GTP 用空行标记“这条应答结束”，showboard / list_commands 这种
+                // 多行应答全靠它收尾。以前这里把空行 continue 掉，结果多行应答只能读到第一行，
+                // 剩下的棋盘行还留在队列里，被下一条 play/genmove 当成自己的应答吃掉。
+                // 行内的前导空格也要保留，showboard 的棋盘靠它对齐。
                 _lines.Enqueue(line);
                 _lineSignal.Release();
             }
@@ -275,8 +279,12 @@ public class GtpEngine
     public async Task SetMaxVisitsAsync(int n)
     {
         if (!Running) return;
-        var r = await CmdAsync($"kata-set-param maxVisits {n}", 3000);
-        if (r.StartsWith("?")) App.Log($"[engine] kata-set-param maxVisits {n} rejected: {r}");
+        // 引擎不接受 0（回 "? Invalid value for maxVisits, must be integer from 1 to 2^50"）。
+        // 以前“取消上限”就是发 0，于是每次落子都刷一条 rejected，上限还一直卡在
+        // 上一次设的 800 上 —— 实时分析永远只能搜 800 个节点。取消上限要发一个大数。
+        long v = n > 0 ? n : 1_000_000_000L;
+        var r = await CmdAsync($"kata-set-param maxVisits {v}", 3000);
+        if (r.StartsWith("?")) App.Log($"[engine] kata-set-param maxVisits {v} rejected: {r}");
     }
 
     private void ParseInfo(string line)
@@ -353,6 +361,85 @@ public class GtpEngine
 
         lock (_anaLock) _ana = a;
         AnalysisChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// 取“整块”应答（showboard / list_commands 这种多行输出）。GTP 的应答格式是
+    /// <c>= 第一行</c> + 若干续行 + 一个空行收尾，所以必须一直读到空行才停。
+    /// 只读第一行（CmdAsync）时，后面的续行会留在管道里，被下一条 play/genmove 当成
+    /// 自己的应答，整套命令从此错开一格 —— AI 会对着错误的应答“看不见活三”。
+    /// </summary>
+    public async Task<string> CmdBlockAsync(string cmd, int timeoutMs = 30_000)
+    {
+        if (_proc == null) return "? engine not started";
+        var proc = _proc;
+        await _gate.WaitAsync();
+        try
+        {
+            while (_lines.TryDequeue(out _)) { }
+            while (_lineSignal.Wait(0)) { }
+            await QuietAsync();
+            await proc.StandardInput.WriteLineAsync(cmd);
+            await proc.StandardInput.FlushAsync();
+
+            var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            var sb = new StringBuilder();
+            bool inBlock = false;
+            while (DateTime.UtcNow < deadline)
+            {
+                while (_lines.TryDequeue(out var raw))
+                {
+                    var t = raw.Trim();
+                    if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
+                    if (t.Length == 0)
+                    {
+                        if (inBlock && sb.Length > 0) return sb.ToString();
+                        // 空块（“=”后直接空行）：可能这条命令本来就没内容，也可能是
+                        // showboard 前面那一个空 “=”，等一小会儿看有没有后续块。
+                        inBlock = false; sb.Clear();
+                        if (!await _lineSignal.WaitAsync(150)) return "";
+                        continue;
+                    }
+                    if (t == "=") { inBlock = true; sb.Clear(); continue; }
+                    if (t.StartsWith("="))
+                    {
+                        inBlock = true; sb.Clear();
+                        sb.Append(t.TrimStart('=', ' ').TrimEnd());
+                        continue;
+                    }
+                    if (inBlock && sb.Length > 0) sb.Append('\n');
+                    sb.Append(raw);
+                    inBlock = true;
+                }
+                if (proc.HasExited) return "? engine exited";
+                int remain = (int)Math.Min(200, (deadline - DateTime.UtcNow).TotalMilliseconds);
+                if (remain <= 0) break;
+                try { await _lineSignal.WaitAsync(remain); } catch { await Task.Delay(remain); }
+            }
+            return sb.Length > 0 ? sb.ToString() : "? timeout: " + cmd;
+        }
+        catch (Exception ex)
+        {
+            return "? " + ex.Message;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>等管道安静一小会儿：上一条命令的应答可能还在路上，抢在它前面发新命令就会串位。</summary>
+    private async Task QuietAsync()
+    {
+        var quietUntil = DateTime.UtcNow.AddMilliseconds(8);
+        while (DateTime.UtcNow < quietUntil)
+        {
+            int waitMs = (int)Math.Max(1, (quietUntil - DateTime.UtcNow).TotalMilliseconds);
+            if (!await _lineSignal.WaitAsync(waitMs)) break;
+            while (_lines.TryDequeue(out _)) { }
+            while (_lineSignal.Wait(0)) { }
+            quietUntil = DateTime.UtcNow.AddMilliseconds(8);
+        }
     }
 
     public async Task<string> CmdAsync(string cmd, int timeoutMs = 60_000)

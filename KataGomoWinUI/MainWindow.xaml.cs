@@ -235,9 +235,32 @@ public sealed partial class MainWindow : Window
         _mode = 0; ModeButtons.SelectedIndex = 0;
         // 尺寸/规则不变时复用已在跑的引擎，避免每开一局都重新加载网络
         _anaPosKey = "";
+        ResetAnalysisPanel();
         RefreshAll();
         await StartEngineAsync();
         if (_game.Human != 1) await AiMoveAsync();
+    }
+
+    /// <summary>
+    /// 开新局 / 换规则时把右侧分析面板清干净。以前只清了曲线数据，
+    /// 标题、胜率条、候选列表、“AI 上一步 3.0 秒 · 189 访问”还挂着上一局的数值。
+    /// </summary>
+    private void ResetAnalysisPanel()
+    {
+        _candItems.Clear();
+        _lastAiText = "";
+        SetWinrateUi(50, false);
+        AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+        DrawWrChart();
+        Redraw();
+    }
+
+    /// <summary>终局后立刻停掉分析：不然核显会被一个已经没有意义的局面继续占着。</summary>
+    private async Task StopAnalysisOnEndAsync()
+    {
+        try { await _ana.StopAnalysisAsync(); } catch { }
+        _candItems.Clear();
+        DispatcherQueue.TryEnqueue(Redraw);
     }
 
     // ---------- 落子 / AI ----------
@@ -258,7 +281,9 @@ public sealed partial class MainWindow : Window
         var pt = PointFromScreen(p.X, p.Y);
         if (pt == null) return;
         int x = pt.Value.x, y = pt.Value.y;
-        var board = _game.BuildBoard(_game.Moves.Count);
+        // 复盘时盘面必须是“看到的那一手”，不能用整盘的最终局面：
+        // 否则回退到第 0 手也会被后面的子挡住（点了没反应），禁手点也会按错局面算。
+        var board = _game.BuildBoard(_game.Ply);
 
         if (_mode == 4)
         {
@@ -295,6 +320,7 @@ public sealed partial class MainWindow : Window
         RecordBookResult();
         _ = RecordPlyAsync(_game.Moves.Count);
         RefreshAll();
+        if (_game.Over) _ = StopAnalysisOnEndAsync();
         if (!_game.Over && _game.Human != 0) await AiMoveAsync();
     }
 
@@ -409,13 +435,15 @@ public sealed partial class MainWindow : Window
             if (_game.TotalMs > 0)
             {
                 if (side == 1) _game.BlackLeft -= ms; else _game.WhiteLeft -= ms;
-                if (_game.BlackLeft <= 0) _game.Result = "W-timeout";
-                if (_game.WhiteLeft <= 0) _game.Result = "B-timeout";
+                // 结果串记“超时的那一方”：黑方超时就是 B-timeout（=白超时胜）。
+                if (_game.BlackLeft <= 0) _game.Result = "B-timeout";
+                if (_game.WhiteLeft <= 0) _game.Result = "W-timeout";
             }
             RecordBookResult();
             var swRef = Stopwatch.StartNew();
             RefreshAll(false);
             App.Log($"[aimove] refresh {swRef.ElapsedMilliseconds}ms");
+            if (_game.Over) _ = StopAnalysisOnEndAsync();
             if (!_game.Over && _game.Human == 0)
             {
                 await Task.Delay(500);
@@ -469,9 +497,13 @@ public sealed partial class MainWindow : Window
     private void Resign_Click(object sender, RoutedEventArgs e)
     {
         if (_game.Over || _busy) return;
-        _game.Result = _game.Side == 1 ? "W+resign" : "B+resign";
+        // 认输的是“人”这一方：执黑认输就是黑方认输（结果串是“认输方+reason”）。
+        // 以前这里写反了，执黑点认输会显示“黑中盘胜”。
+        int loser = _game.Human != 0 ? _game.Human : _game.Side;
+        _game.Result = loser == 1 ? "B+resign" : "W+resign";
         RecordBookResult();
         RefreshAll();
+        _ = StopAnalysisOnEndAsync();
     }
 
     private void Draw_Click(object sender, RoutedEventArgs e)
@@ -479,6 +511,7 @@ public sealed partial class MainWindow : Window
         if (_game.Over || _busy) return;
         _game.Result = "draw";
         RefreshAll();
+        _ = StopAnalysisOnEndAsync();
     }
 
     // ---------- 复盘 ----------
@@ -613,6 +646,7 @@ public sealed partial class MainWindow : Window
         _blocked.Clear(); _solveLines.Clear(); _balancePt = null; _solveItems.Clear();
         SolveText.Text = "尚未搜索";
         _mode = 0; ModeButtons.SelectedIndex = 0;
+        ResetAnalysisPanel();
         RefreshAll();
         await StartEngineAsync();
         if (_game.Human != 1) await AiMoveAsync();
@@ -746,7 +780,10 @@ public sealed partial class MainWindow : Window
         var a = _ana.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
         double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
-        double blackScore = side == 1 ? a.Score : -a.Score;   // KataGo 的 scoreMean 是“行棋方”视角
+        // 实测：这个 gomoku 权重吐出来的 scoreMean 已经是「黑方视角」（白方行棋、
+        // 黑方领先时同样是正数），以前按“行棋方视角”再翻一次符号，会和胜率互相打脸：
+        // 明明是黑 90%，却显示黑目数 -14.6。
+        double blackScore = a.Score;
         AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 黑目数 {blackScore:+0.0;-0.0} · 访问 {a.Visits}"
                         + (a.Visits < 120 ? "（估算）" : "");
         if (a.Visits >= 120)      // 访问太少时别把噪声写进曲线
@@ -780,7 +817,18 @@ public sealed partial class MainWindow : Window
 
         bool dark = _settings.Dark;
         double padT = 10, padB = 10;
-        double Y(double pct) => padT + (1 - Math.Clamp(pct, 0, 100) / 100.0) * (h - padT - padB);
+        // 15 路自由规则下这版权重几乎全程判“黑方 99%+”，线性刻度画出来就是一条贴着顶边的
+        // 直线（以前的“曲线一直平直”）。改成 logit 压缩刻度：50% 仍在正中，两端被放大，
+        // 99.0% → 99.9% 这种一分上下的波动才画得出来。
+        const double LMax = 6.9;              // ≈ 99.9% / 0.1%
+        double L(double pct)
+        {
+            double p = Math.Clamp(pct, 0.1, 99.9) / 100.0;
+            if (p < 0.001) p = 0.001;
+            if (p > 0.999) p = 0.999;
+            return Math.Log(p / (1 - p));
+        }
+        double Y(double pct) => padT + (1 - (L(pct) + LMax) / (2 * LMax)) * (h - padT - padB);
 
         var mid = new SolidColorBrush(Windows.UI.Color.FromArgb(dark ? (byte)70 : (byte)55, 128, 128, 128));
         var curveC = dark ? Windows.UI.Color.FromArgb(255, 242, 242, 242) : Windows.UI.Color.FromArgb(255, 38, 38, 42);
@@ -793,6 +841,14 @@ public sealed partial class MainWindow : Window
             Stroke = mid, StrokeThickness = 1,
             StrokeDashArray = new DoubleCollection { 4, 4 },
         });
+        // 90% / 10% 参考线：压缩刻度下这两条线离中线不远，用来判断“优势有多大”
+        foreach (double g in new[] { 10.0, 90.0 })
+            c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
+            {
+                X1 = 0, X2 = w, Y1 = Y(g), Y2 = Y(g),
+                Stroke = mid, StrokeThickness = 1, Opacity = 0.5,
+                StrokeDashArray = new DoubleCollection { 2, 6 },
+            });
 
         var known = new SortedDictionary<int, double>(_wrByPly);
         // 只画到当前这一手：复盘往回走时，后面的点不能还挂在图上（会显示上一局的走势）
@@ -850,8 +906,7 @@ public sealed partial class MainWindow : Window
 
         if (_anaOn && _ana.Ana.Busy && _ana.Ana.Visits > 0)
         {
-            int sideNow = _game.ViewCount % 2 == 0 ? 1 : 2;
-            double blackScore = sideNow == 1 ? _ana.Ana.Score : -_ana.Ana.Score;
+            double blackScore = _ana.Ana.Score;   // 引擎给的 scoreMean 已是黑方视角
             string txt = $"目差 {blackScore:+0.00;-0.00}";
             var tb = new TextBlock { Text = txt, FontSize = 9.5, Foreground = new SolidColorBrush(curveC) };
             var pill = new Border
@@ -987,9 +1042,9 @@ public sealed partial class MainWindow : Window
         string cmd = GtpBox.Text.Trim();
         if (cmd.Length == 0) return;
         if (!_engine.Running) await StartEngineAsync();
-        var rep = await _engine.CmdAsync(cmd, 30_000);
-        // 应答里的空 "=" 是 GTP 的状态行，留着只会把棋盘顶下去；顺手把行尾 \r 清掉，
-        // 否则 showboard 的 ASCII 棋盘在 TextBox 里会多出一堆空行。
+        // 多行命令（showboard / list_commands / kata-list-params）必须整块读，
+        // 只读第一行的话棋盘那十几行会留在管道里，被后面某条 play 当成自己的应答。
+        var rep = await _engine.CmdBlockAsync(cmd, 30_000);
         var body = string.Join("\n", rep.Split('\n')
             .Select(t => t.TrimEnd('\r'))
             .Where(t => t.Trim().Length > 0 && t.Trim() != "="));
@@ -1260,7 +1315,11 @@ public sealed partial class MainWindow : Window
             StatusPill.Text = _busy ? "思考中" : _game.Ply < _game.Moves.Count ? "复盘中" : mine ? "你的回合" : "进行中";
             ThinkBar.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
         }
-        RuleText.Text = $"{RuleName(_game.Rule)} · {_game.Size} 路 · 第 {_game.Moves.Count} 手 · 每步 {_settings.PerMoveMs / 1000.0:0}s";
+        RuleText.Text = $"{RuleName(_game.Rule)} · {_game.Size} 路 · "
+            + (_game.ViewCount < _game.Moves.Count
+                ? $"第 {_game.ViewCount} / {_game.Moves.Count} 手（复盘）"
+                : $"第 {_game.Moves.Count} 手")
+            + $" · 每步 {_settings.PerMoveMs / 1000.0:0}s";
         ClockText.Text = (_settings.TotalMs > 0 ? $"剩余  黑 {Time(_game.BlackLeft)}   白 {Time(_game.WhiteLeft)}" : "") + (string.IsNullOrEmpty(_lastAiText) ? "" : "   ·   " + _lastAiText);
         _syncing = true;
         PlySlider.Maximum = _game.Moves.Count;
@@ -1330,14 +1389,14 @@ public sealed partial class MainWindow : Window
         };
         if (_anaOn && _ana.Ana.Busy)
         {
-            int side = _game.ViewCount % 2 == 0 ? 1 : 2;
             int k = 0;
-            foreach (var m in _ana.Ana.Moves.Take(8))
+            // 只画前 6 个，标“名次”而不是两位数的胜率：局面上 8 个圆点 + 两位数挤在一起
+            // 既看不清又盖住棋盘（截图里像一堆乱码），胜率留在右侧候选列表里看。
+            foreach (var m in _ana.Ana.Moves.Take(6))
             {
                 var pt = GtpEngine.ParseGtpPoint(m.Move, _game.Size);
                 if (pt == null || board.At(pt.Value.x, pt.Value.y) != 0) continue;
-                double wr = side == 1 ? m.Winrate : 1 - m.Winrate;
-                o.Candidates.Add((pt.Value.x, pt.Value.y, (wr * 100).ToString("0"), k == 0));
+                o.Candidates.Add((pt.Value.x, pt.Value.y, (k + 1).ToString(), k == 0));
                 k++;
             }
         }
