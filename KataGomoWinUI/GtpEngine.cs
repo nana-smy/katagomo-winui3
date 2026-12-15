@@ -408,12 +408,20 @@ public class GtpEngine
         int common = 0;
         List<string>? known;
         lock (_posLock) { known = _posTags; }
-        if (known != null && _posSize == size && known.Count <= tags.Count)
+        if (known == null)
+        {
+            // 缓存未知（PositionAsync / 刚启动 / 上一手是 genmove 探针）时必须整盘重摆。
+            // 以前这里漏了这条，known==null 时 common 停在 0、不清盘，只往后追加 play，
+            // 于是引擎局面越叠越多子 —— 屏幕 2 子、引擎里却还是上一局的十几个子，
+            // 胜率算出来当然对不上，AI 也会对着一个“不存在的棋盘”下棋（不堵活三就是这么来的）。
+            common = -1;
+        }
+        else if (_posSize == size && known.Count <= tags.Count)
         {
             while (common < known.Count && known[common] == tags[common]) common++;
             if (common < known.Count) common = -1;
         }
-        else if (known != null && _posSize == size && known.Count > tags.Count)
+        else
         {
             common = -1;
         }

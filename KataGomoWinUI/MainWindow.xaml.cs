@@ -711,8 +711,8 @@ public sealed partial class MainWindow : Window
             if (!_anaOn && ply == _game.Moves.Count && _wrByPly.TryGetValue(ply, out double cur))
             {
                 _wrVisits.TryGetValue(ply, out int vv);
-                SetWinrateUi(cur, true);
-                AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {vv:N0}" + (vv < 120 ? "（估算）" : "");
+                SetWinrateUi(cur * 100, true);      // _wrByPly 存的是 0~1，界面要百分比
+                AnaHead.Text = $"胜率 {cur * 100:0.0}% · 曲线记录 · 访问 {vv:N0}" + (vv < 120 ? "（估算）" : "");
             }
             DrawWrChart();
         });
