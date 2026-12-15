@@ -166,27 +166,29 @@
                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
           </Grid>
 
-          <Grid Grid.Row="1" Margin="0,0,0,6">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" x:Name="WrText" Text="50.0%" FontSize="17" FontWeight="SemiBold"
-                       VerticalAlignment="Center" Margin="0,0,10,0" />
-            <ProgressBar Grid.Column="1" x:Name="WrBar" Minimum="0" Maximum="100" Value="50" Height="6"
-                         VerticalAlignment="Center" />
+          <!-- 胜率走势：仿智子，细曲线 + 50% 中线 + 当前手竖线 -->
+          <Grid Grid.Row="1" Height="66" Margin="0,0,0,2">
+            <Canvas x:Name="WrChart" SizeChanged="WrChart_SizeChanged" />
           </Grid>
 
-          <TextBlock Grid.Row="2" x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="11.5"
+          <!-- 黑白胜率对分条 -->
+          <Grid Grid.Row="2" Height="18" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition x:Name="WrBlackCol" Width="1*" />
+              <ColumnDefinition x:Name="WrWhiteCol" Width="1*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="3" />
+            <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="3,0,0,3" />
+            <TextBlock x:Name="WrBlackPct" Text="50.0%" FontSize="10" FontWeight="SemiBold" Foreground="White"
+                       VerticalAlignment="Center" Margin="7,0,0,0" />
+            <TextBlock Grid.Column="1" x:Name="WrWhitePct" Text="50.0%" FontSize="10" FontWeight="SemiBold"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0"
+                       Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+          </Grid>
+
+          <TextBlock Grid.Row="3" x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="11.5"
                      Margin="0,0,0,6" TextWrapping="Wrap"
                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-
-          <!-- 胜率曲线：随每一手推进 -->
-          <Grid Grid.Row="3" Margin="0,0,0,6" ColumnDefinitions="Auto,*">
-            <TextBlock Grid.Column="0" Text="100" FontSize="9.5" VerticalAlignment="Top" Margin="0,1,4,0"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            <Canvas Grid.Column="1" x:Name="WrChart" Height="70" SizeChanged="WrChart_SizeChanged" />
-          </Grid>
 
           <Border Grid.Row="4" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="6,4">
             <ListView x:Name="CandList" SelectionMode="None" Background="Transparent" BorderThickness="0"

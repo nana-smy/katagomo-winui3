@@ -119,6 +119,7 @@ public sealed partial class MainWindow : Window
         FlipBtn.IsChecked = _settings.Flip;
         Root.RequestedTheme = _settings.Dark ? ElementTheme.Dark : ElementTheme.Light;
 
+        SetWinrateUi(50, false);
         _engine.NoteChanged += n => DispatcherQueue.TryEnqueue(() => { EngineText.Text = n; });
         _engine.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
         _ana.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
@@ -466,14 +467,12 @@ public sealed partial class MainWindow : Window
         if (_anaOn) return;                    // 实时分析开着时由分析结果覆盖
         if (_wrByPly.TryGetValue(ply, out double v) && ply > 0)
         {
-            WrText.Text = $"{v:0.0}%";
-            WrBar.Value = v;
+            SetWinrateUi(v, true);
             AnaHead.Text = $"胜率 {v:0.0}% · 复盘第 {ply} 手";
         }
         else
         {
-            WrText.Text = "50.0%";
-            WrBar.Value = 50;
+            SetWinrateUi(50, false);
             AnaHead.Text = "胜率 — · 目数 — · 访问 —";
         }
     }
@@ -617,8 +616,7 @@ public sealed partial class MainWindow : Window
         {
             if (!_anaOn && ply == _game.Moves.Count && _wrByPly.TryGetValue(ply, out double cur))
             {
-                WrBar.Value = cur;
-                WrText.Text = $"{cur:0.0}%";
+                SetWinrateUi(cur, true);
                 AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {_ana.Ana.Visits}";
             }
             DrawWrChart();
@@ -637,8 +635,7 @@ public sealed partial class MainWindow : Window
         AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}";
         _wrByPly[_game.ViewCount] = blackWr;
         DrawWrChart();
-        WrBar.Value = blackWr * 100;
-        WrText.Text = $"{blackWr * 100:0.0}%";
+        SetWinrateUi(blackWr * 100, true);
         _candItems.Clear();
         int ci = 0;
         foreach (var m in a.Moves.Take(12))
@@ -659,39 +656,108 @@ public sealed partial class MainWindow : Window
         if (c == null) return;
         c.Children.Clear();
         double w = c.ActualWidth, h = c.ActualHeight;
-        if (w < 24 || h < 16) return;
-        var dash = new SolidColorBrush(Windows.UI.Color.FromArgb(80, 120, 120, 120));
-        var line = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 60, 130, 230));
-        var area = new SolidColorBrush(Windows.UI.Color.FromArgb(26, 60, 130, 230));
+        if (w < 40 || h < 24) return;
+
+        bool dark = _settings.Dark;
+        double padT = 10, padB = 10;
+        double Y(double pct) => padT + (1 - Math.Clamp(pct, 0, 100) / 100.0) * (h - padT - padB);
+
+        var mid = new SolidColorBrush(Windows.UI.Color.FromArgb(dark ? (byte)70 : (byte)55, 128, 128, 128));
+        var curveC = dark ? Windows.UI.Color.FromArgb(255, 242, 242, 242) : Windows.UI.Color.FromArgb(255, 38, 38, 42);
+        var curve = new SolidColorBrush(curveC);
+
+        // 50% 均势基线
         c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
         {
-            X1 = 0, X2 = w, Y1 = h / 2, Y2 = h / 2,
-            Stroke = dash, StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 3, 3 },
+            X1 = 0, X2 = w, Y1 = Y(50), Y2 = Y(50),
+            Stroke = mid, StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 4, 4 },
         });
-        int total = Math.Max(10, _game.Moves.Count);
-        var pts = new PointCollection();
-        double last = 50.0;                       // 开局均势作起点
+
         var known = new SortedDictionary<int, double>(_wrByPly);
         int maxPly = Math.Max(known.Count > 0 ? known.Keys.Max() : 0, _game.Moves.Count);
+        int span = Math.Max(10, maxPly);
+        double X(int ply) => ply / (double)span * w;
+
+        var pts = new PointCollection();
+        double last = 50.0;
         for (int i = 0; i <= maxPly; i++)
         {
-            if (known.TryGetValue(i, out double wr)) last = wr;
-            pts.Add(new Point(i / (double)Math.Max(10, maxPly) * w, h - last / 100.0 * h));
+            if (known.TryGetValue(i, out double v)) last = v;
+            pts.Add(new Point(X(i), Y(last)));
+
+            // 恶手标记：落子方胜率掉 8 个点以上，标一个小红竖线（好手标绿）
+            if (i > 0 && known.ContainsKey(i) && known.TryGetValue(i - 1, out double prev))
+            {
+                double d = (i % 2 == 1) ? v - prev : -(v - prev);   // 当前落子方的视角
+                if (Math.Abs(d) >= 8)
+                {
+                    var col = d < 0 ? Windows.UI.Color.FromArgb(235, 214, 69, 62) : Windows.UI.Color.FromArgb(220, 62, 169, 106);
+                    double yy = Y(v);
+                    c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
+                    {
+                        X1 = X(i), X2 = X(i), Y1 = yy - 2, Y2 = yy + 7,
+                        Stroke = new SolidColorBrush(col), StrokeThickness = 2,
+                    });
+                }
+            }
         }
         if (pts.Count >= 2)
+            c.Children.Add(new Microsoft.UI.Xaml.Shapes.Polyline
+            {
+                Stroke = curve, StrokeThickness = 1.6, Points = pts,
+                StrokeLineJoin = PenLineJoin.Round,
+            });
+
+        // 当前手竖线 + 落点 + 目差标签
+        int cur = Math.Clamp(_game.ViewCount, 0, span);
+        double xc = X(cur), yc = Y(last);
+        var orange = new SolidColorBrush(Windows.UI.Color.FromArgb(230, 224, 122, 57));
+        c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
         {
-            var poly = new Microsoft.UI.Xaml.Shapes.Polyline { Stroke = line, StrokeThickness = 2, Points = pts };
-            c.Children.Add(poly);
-        }
-        if (pts.Count >= 1)
+            X1 = xc, X2 = xc, Y1 = 0, Y2 = h, Stroke = orange, StrokeThickness = 1,
+        });
+        var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
         {
-            var p = pts[pts.Count - 1];
-            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 7, Height = 7, Fill = line };
-            Canvas.SetLeft(dot, p.X - 3.5);
-            Canvas.SetTop(dot, p.Y - 3.5);
-            c.Children.Add(dot);
+            Width = 6, Height = 6, Fill = new SolidColorBrush(curveC),
+            Stroke = new SolidColorBrush(dark ? Windows.UI.Color.FromArgb(255, 30, 30, 34) : Windows.UI.Color.FromArgb(255, 250, 250, 250)),
+            StrokeThickness = 1,
+        };
+        Canvas.SetLeft(dot, xc - 3); Canvas.SetTop(dot, yc - 3);
+        c.Children.Add(dot);
+
+        if (_ana.Ana.Busy && _ana.Ana.Visits > 0)
+        {
+            int sideNow = _game.ViewCount % 2 == 0 ? 1 : 2;
+            double blackScore = sideNow == 1 ? _ana.Ana.Score : -_ana.Ana.Score;
+            string txt = $"目差 {blackScore:+0.00;-0.00}";
+            var tb = new TextBlock { Text = txt, FontSize = 9.5, Foreground = new SolidColorBrush(curveC) };
+            var pill = new Border
+            {
+                Child = tb, CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 1, 6, 1),
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(dark ? (byte)60 : (byte)30, 128, 128, 128)),
+                BorderBrush = mid, BorderThickness = new Thickness(1),
+            };
+            pill.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            double pw = pill.DesiredSize.Width, ph = pill.DesiredSize.Height;
+            Canvas.SetLeft(pill, Math.Max(0, Math.Min(w - pw, xc - pw - 4)));
+            Canvas.SetTop(pill, Math.Clamp(yc - ph - 4, 0, h - ph));
+            c.Children.Add(pill);
         }
+    }
+
+    /// <summary>右侧黑白胜率对分条 + 数值。</summary>
+    private void SetWinrateUi(double blackPct, bool hasData)
+    {
+        blackPct = Math.Clamp(blackPct, 0, 100);
+        double whitePct = 100 - blackPct;
+        WrBlackCol.Width = new GridLength(Math.Max(0.001, blackPct), GridUnitType.Star);
+        WrWhiteCol.Width = new GridLength(Math.Max(0.001, whitePct), GridUnitType.Star);
+        WrBlackPct.Text = hasData ? $"{blackPct:0.0}%" : "—";
+        WrWhitePct.Text = hasData ? $"{whitePct:0.0}%" : "—";
+        WrBlackPct.Foreground = new SolidColorBrush(blackPct > 22
+            ? Windows.UI.Color.FromArgb(255, 255, 255, 255)
+            : Windows.UI.Color.FromArgb(255, 40, 40, 44));
     }
 
     private void AnaClear_Click(object sender, RoutedEventArgs e) { _balancePt = null; Redraw(); }
