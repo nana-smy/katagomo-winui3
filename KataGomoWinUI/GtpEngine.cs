@@ -337,6 +337,17 @@ public class GtpEngine
             // 那条命令便一直等到超时，并把它占用的锁拖住（表现为整步卡一分钟）。
             while (_lines.TryDequeue(out _)) { }
             while (_lineSignal.Wait(0)) { }
+            // 再等管道安静一小会儿：上一条命令的应答可能还在路上，
+            // 抢在它前面发新命令，就会把它当成自己的应答（整套应答从此错开一格）。
+            var quietUntil = DateTime.UtcNow.AddMilliseconds(8);
+            while (DateTime.UtcNow < quietUntil)
+            {
+                int waitMs = (int)Math.Max(1, (quietUntil - DateTime.UtcNow).TotalMilliseconds);
+                if (!await _lineSignal.WaitAsync(waitMs)) break;
+                while (_lines.TryDequeue(out _)) { }
+                while (_lineSignal.Wait(0)) { }
+                quietUntil = DateTime.UtcNow.AddMilliseconds(8);
+            }
             await proc.StandardInput.WriteLineAsync(cmd);
             await proc.StandardInput.FlushAsync();
             var t0 = DateTime.UtcNow;
@@ -344,7 +355,6 @@ public class GtpEngine
 
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
             bool twoLine = cmd.StartsWith("kata-genmove_analyze");
-            DateTime? bareEqAt = null;
             while (DateTime.UtcNow < deadline)
             {
                 while (_lines.TryDequeue(out var line))
@@ -353,16 +363,23 @@ public class GtpEngine
                     if (t == "=")
                     {
                         // kata-genmove_analyze 的应答是两行：先一个空 "="，再一行 "play E5"。
-                        // 其它命令的空应答就是空应答，直接返回（不然每条 play 都要多等 200ms）。
+                        // 注意这条空 "=" 也可能是上一条命令迟到的应答，绝不能拿它当结果返回
+                        // （以前就是这么串位的：走子读成空、下一条命令又吃掉这一手的应答，
+                        //  整套 play/genmove 从此错开一格，AI 就像看不见活三）。
                         if (!twoLine) return "";
-                        bareEqAt = DateTime.UtcNow;
                         continue;
                     }
-                    if (t.StartsWith("=")) return t.TrimStart('=', ' ').Trim();
+                    if (t.StartsWith("="))
+                    {
+                        var payload = t.TrimStart('=', ' ').Trim();
+                        if (payload.Length > 0) return payload;
+                        continue;
+                    }
                     if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
                     if (t == "") continue;
+                    // 两行应答模式下，真正的内容行没有 "=" 前缀，形如 "play J11"
+                    if (twoLine) return t;
                 }
-                if (bareEqAt is { } b && (DateTime.UtcNow - b).TotalMilliseconds > 200) return "";
                 if (proc.HasExited) return "? engine exited";
                 if ((DateTime.UtcNow - t0).TotalSeconds > 3) App.Log($"slow cmd '{cmd}' {(DateTime.UtcNow - t0).TotalSeconds:0.0}s");
                 int remain = (int)Math.Min(300, (deadline - DateTime.UtcNow).TotalMilliseconds);
