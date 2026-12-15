@@ -60,6 +60,16 @@ public class GtpEngine
     public string LastError { get; private set; } = "";
     public string LastGenInfo { get; private set; } = "";
 
+    /// <summary>上一手 genmove 自己的搜索结论（行棋方视角）。KataGo 的 genmove 不回报估值，
+    /// 所以走的是 kata-genmove_analyze：移动照常下，info 行顺手给出这一手真正的胜率/目数，
+    /// 不用再另开一次分析，也不会取到别的局面的残留行。</summary>
+    public (double Winrate, double Score, int Visits)? LastGenEval { get; private set; }
+    private volatile bool _captureGen;
+    private (double Winrate, double Score, int Visits)? _genEvalTmp;
+    private readonly object _genLock = new();
+    private long _anaEpochStartTicks;
+    private long _genCaptureAt;
+
     public bool Running => _proc is { HasExited: false };
     public Analysis Ana { get { lock (_anaLock) return _ana; } }
     public static string KataGomoDir => Path.Combine(AppContext.BaseDirectory, "katagomo");
@@ -145,6 +155,9 @@ public class GtpEngine
         // （engine_stderr.log 会报 Unused key），真正起作用的是下面这两个键。
         over.Add("searchFactorWhenWinning=1.0");
         over.Add("searchFactorWhenWinningThreshold=0.99");
+        // 读秒时给网络传输/排队留的余量。留太大等于白扣时间（设 3 秒只搜 2 秒），
+        // 15 路核显上 0.05 秒足够，基本能把设定的时间用满。
+        over.Add("lagBuffer=0.05");
         // 固定调优缓存目录：解压到不同文件夹也不再重新 autotune（省 40-60 秒）
         try
         {
@@ -297,6 +310,18 @@ public class GtpEngine
         }
         if (a.Moves.Count > 0) { a.Winrate = a.Moves[0].Winrate; a.Score = a.Moves[0].Score; }
         long sum = 0; foreach (var m in a.Moves) sum += m.Visits; a.Visits = (int)Math.Min(int.MaxValue, sum);
+
+        if (_captureGen)
+        {
+            // 只收这一手自己发出来的 info：刚开始那 80ms 里流进来的一定是上一条 analyze
+            // 没吐完的残留行（那些行是新局面还没算、旧局面的结论），直接丢。
+            if (Environment.TickCount64 - _genCaptureAt >= 80 && a.Visits > 0)
+                lock (_genLock) _genEvalTmp = (a.Winrate, a.Score, a.Visits);
+            return;
+        }
+        // 分析刚开始的 250ms 内同样可能是上一局面的尾巴，丢掉，别污染胜率
+        if (Environment.TickCount64 - _anaEpochStartTicks < 250) return;
+
         lock (_anaLock) _ana = a;
         AnalysisChanged?.Invoke();
     }
@@ -318,18 +343,26 @@ public class GtpEngine
             if (cmd.StartsWith("kata-analyze")) return "";   // 分析命令不等回复，靠 info 行驱动
 
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            bool twoLine = cmd.StartsWith("kata-genmove_analyze");
+            DateTime? bareEqAt = null;
             while (DateTime.UtcNow < deadline)
             {
-                bool got = false;
                 while (_lines.TryDequeue(out var line))
                 {
-                    got = true;
                     var t = line.Trim();
-                    if (cmd.StartsWith("genmove") && t.StartsWith("info")) LastGenInfo = t;
+                    if (t == "=")
+                    {
+                        // kata-genmove_analyze 的应答是两行：先一个空 "="，再一行 "play E5"。
+                        // 其它命令的空应答就是空应答，直接返回（不然每条 play 都要多等 200ms）。
+                        if (!twoLine) return "";
+                        bareEqAt = DateTime.UtcNow;
+                        continue;
+                    }
                     if (t.StartsWith("=")) return t.TrimStart('=', ' ').Trim();
                     if (t.StartsWith("?")) return "? " + t.TrimStart('?', ' ').Trim();
                     if (t == "") continue;
                 }
+                if (bareEqAt is { } b && (DateTime.UtcNow - b).TotalMilliseconds > 200) return "";
                 if (proc.HasExited) return "? engine exited";
                 if ((DateTime.UtcNow - t0).TotalSeconds > 3) App.Log($"slow cmd '{cmd}' {(DateTime.UtcNow - t0).TotalSeconds:0.0}s");
                 int remain = (int)Math.Min(300, (deadline - DateTime.UtcNow).TotalMilliseconds);
@@ -406,11 +439,40 @@ public class GtpEngine
     {
         if (sec < 1) sec = 1;
         int secInt = (int)Math.Round(sec);
-        // 第三个参数是 lagBuffer（秒）。原来是 1，等于每步白扣 1 秒：
-        // 设 3 秒实际只搜 2 秒、设 1 秒几乎没时间思考。
-        if (secInt != _timeSec) { await CmdAsync($"time_settings 0 {secInt} 0.1"); _timeSec = secInt; }
+        // time_settings <mainTime> <byoYomiTime> <byoYomiStones>：第三个参数是读秒里的
+        // “每 N 子”石子数，必须是整数。以前这里写 0.1/1 都被引擎当参数错误整条拒掉
+        // （回 "? Expected int for byo-yomi overtime stones"），于是每步根本没时钟，
+        // 引擎按自己的默认预算跑 —— 设 3 秒走 6 秒、设 1 秒也走 6 秒，就是这个问题。
+        // 想少扣时间用 engine.cfg 的 lagBuffer，不要动这里的石子数。
+        if (secInt != _timeSec)
+        {
+            var ts = await CmdAsync($"time_settings 0 {secInt} 1");
+            if (ts.StartsWith("?")) App.Log($"[engine] time_settings rejected: {ts}");
+            else _timeSec = secInt;
+        }
         LastGenInfo = "";
-        return await CmdAsync("genmove " + (side == 1 ? "b" : "w"), (int)((sec + 90) * 1000));
+        LastGenEval = null;
+        lock (_genLock) _genEvalTmp = null;
+        _genCaptureAt = Environment.TickCount64;
+        _captureGen = true;
+        try
+        {
+            // kata-genmove_analyze：照样下一手，同时每 200ms 吐一行 info。
+            // 最后一行就是这一手决策时对“当前这个局面”的估值（行棋方视角），
+            // 正好拿来画胜率曲线——不用再单开分析引擎复算一遍。
+            return await CmdAsync("kata-genmove_analyze " + (side == 1 ? "b" : "w") + " 20", (int)((sec + 90) * 1000));
+        }
+        finally
+        {
+            _captureGen = false;
+            lock (_genLock) LastGenEval = _genEvalTmp;
+        }
+    }
+
+    /// <summary>genmove 会真的改变引擎局面，增量缓存必须作废，下次整盘重摆。</summary>
+    public void InvalidatePosition()
+    {
+        lock (_posLock) { _posTags = null; _posSize = -1; }
     }
 
     public Task<string> StartAnalysisAsync(int intervalMs)
@@ -418,8 +480,17 @@ public class GtpEngine
         // 换局面/重新开始分析时先清空上一次的分析快照，
         // 否则调用方第一帧读到的还是上一个局面的 visits / winrate（曲线会滞后一手，数值也对不上）。
         lock (_anaLock) _ana = new Analysis();
+        _anaEpochStartTicks = Environment.TickCount64;
         int centi = Math.Clamp(intervalMs / 10, 5, 100);
         return CmdAsync($"kata-analyze {centi} maxmoves 12");
+    }
+
+    /// <summary>把时钟调到“基本不限”，让 kata-analyze 不会被之前探针留下的 1 秒时钟掐掉。</summary>
+    public async Task ClearClockAsync()
+    {
+        if (!Running) return;
+        await CmdAsync("time_settings 0 86400 1", 5000);
+        _timeSec = -1;
     }
 
     public async Task StopAnalysisAsync()

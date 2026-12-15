@@ -355,14 +355,32 @@ public sealed partial class MainWindow : Window
             }
             if (_game.Moves.Count != countAtStart) return;
             long ms = sw.ElapsedMilliseconds;
-            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count} total={swAll.ElapsedMilliseconds}ms v42b");
+            App.Log($"timing pos={posMs}ms gen={ms}ms moves={_game.Moves.Count} total={swAll.ElapsedMilliseconds}ms v64");
+            int plyBefore = _game.Moves.Count;
+            var genEval = _engine.LastGenEval;
             var err = _game.Apply(x, y);
             if (err != null) return;
             _engine.NotePlayed(x, y, _game.Size);   // genmove 已改变引擎局面，缓存同步
             _ = RecordPlyAsync(_game.Moves.Count);
             _game.Moves[^1].Ms = ms;
-            int anaVisits = _ana.Ana.Visits;
-            string vis = anaVisits > 0 ? anaVisits.ToString("N0") : "?";
+
+            // 这一手的胜率直接取引擎自己决策时的估值：行棋方视角，转成黑方视角存进曲线。
+            // 以前这里读 _ana.Ana（分析引擎上一次的残留值），所以画出来的胜率跟棋局完全对不上。
+            if (genEval is { } ge && ge.Winrate > 0)
+            {
+                double bwr = side == 1 ? ge.Winrate : 1 - ge.Winrate;
+                bwr = Math.Clamp(bwr, 0, 1);
+                _wrByPly[plyBefore] = bwr;
+                _wrVisits[plyBefore] = ge.Visits;
+                App.Log($"[wr] ply{plyBefore} black {bwr * 100:0.0}% (visits {ge.Visits})");
+                if (!_anaOn)
+                {
+                    SetWinrateUi(bwr * 100, true);
+                    AnaHead.Text = $"胜率 {bwr * 100:0.0}% · 引擎搜索 · 访问 {ge.Visits:N0}";
+                    DispatcherQueue.TryEnqueue(DrawWrChart);
+                }
+            }
+            string vis = genEval is { } gv && gv.Visits > 0 ? gv.Visits.ToString("N0") : "?";
             App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
             _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒";
             DispatcherQueue.TryEnqueue(UpdateStatus);
@@ -648,8 +666,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// 逐手胜率记录：实时分析关闭时，用分析引擎对“刚落子后的局面”算一帧，写进曲线。
-    /// 关键点：一定要等这一手自己的搜索跑出足够访问数再取值——只等几十毫秒拿到的
-    /// 是网络的原始估值（1~3 次访问），相邻两手能来回跳 0.6% / 99.7%，曲线就是错的。
+    /// 做法是让它自己下（kata-genmove_analyze，1 秒预算）—— 这条命令有明确的应答，
+    /// 读到的 info 行只可能属于这个局面；以前用 kata-analyze 边跑边取，取到的经常是
+    /// 上一个局面的尾巴，曲线和百分比就整片是错的。
     /// </summary>
     private async Task RecordPlyAsync(int ply)
     {
@@ -663,32 +682,17 @@ public sealed partial class MainWindow : Window
             if (_anaOn || !_ana.Running || ply > _game.Moves.Count) return;
             await _ana.StopAnalysisAsync();
             await _ana.PositionAsync(_game.Size, _game.Moves.Take(ply));
-            await _ana.StartAnalysisAsync(100);       // StartAnalysisAsync 内部会清空旧快照
-            bool got = false;
-            const int needVisits = 120;               // 没有 120 次访问的胜率只是噪声，宁可先不记
-            for (int i = 0; i < 40; i++)              // 最多等 ~2 秒
+            int side = ply % 2 == 0 ? 1 : 2;          // 该局面轮到谁走
+            await _ana.GenMoveAsync(side, 1);
+            _ana.InvalidatePosition();                // 探针真的挪了引擎局面
+            var ge = _ana.LastGenEval;
+            if (ge is { } e && e.Winrate > 0)
             {
-                await Task.Delay(50);
-                var a0 = _ana.Ana;
-                if (a0.Busy && a0.Visits >= needVisits) { got = true; break; }
+                double bwr = Math.Clamp(side == 1 ? e.Winrate : 1 - e.Winrate, 0, 1);
+                _wrByPly[ply] = bwr;
+                _wrVisits[ply] = e.Visits;
             }
-            var a = _ana.Ana;
-            if (got)
-            {
-                double wr = a.Winrate;
-                int side = ply % 2 == 0 ? 1 : 2;
-                _wrByPly[ply] = side == 1 ? wr : 1 - wr;
-                _wrVisits[ply] = a.Visits;
-            }
-            else if (a.Busy && a.Visits > 0)
-            {
-                // 算力不够也留个点，但标成“估算”，曲线画成淡色
-                double wr = a.Winrate;
-                int side = ply % 2 == 0 ? 1 : 2;
-                _wrByPly[ply] = side == 1 ? wr : 1 - wr;
-                _wrVisits[ply] = a.Visits;
-            }
-            await _ana.StopAnalysisAsync();
+            await _ana.ClearClockAsync();
         }
         catch { }
         finally { _anaGate.Release(); }
@@ -698,7 +702,7 @@ public sealed partial class MainWindow : Window
             {
                 _wrVisits.TryGetValue(ply, out int vv);
                 SetWinrateUi(cur, true);
-                AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {vv}" + (vv < 120 ? "（估算）" : "");
+                AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {vv:N0}" + (vv < 120 ? "（估算）" : "");
             }
             DrawWrChart();
         });
