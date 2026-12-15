@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
     private readonly GtpEngine _engine = new();   // 专职走子：只跑 clear_board / play / genmove
     private readonly GtpEngine _ana = new();      // 专职分析：只跑 kata-analyze，独立进程独立通道
     private readonly Dictionary<int, double> _wrByPly = new();   // 每手的黑方胜率，画曲线用
+    private readonly Dictionary<int, int> _wrVisits = new();     // 该手胜率背后的搜索访问数（可信度）
     private readonly Game _game = new();
     private readonly ObservableCollection<string> _moveItems = new();
     private readonly ObservableCollection<string> _candItems = new();
@@ -104,7 +105,7 @@ public sealed partial class MainWindow : Window
         _game.Human = _settings.Human;
         _engine.Cfg = _settings.Engine;
         // 分析引擎单独一份配置：少线程、小缓存，尽量减少和走子引擎抢核显
-        _ana.Cfg = new EngineCfg { Threads = 2, CachePow = 19, Batch = 1, MaxVisits = 0, Style = _settings.Engine.Style };
+        _ana.Cfg = new EngineCfg { Threads = 8, CachePow = 20, Batch = 8, MaxVisits = 0, Style = _settings.Engine.Style };
         ThreadsBox.Value = _engine.Cfg.Threads;
         CachePowBox.Value = _engine.Cfg.CachePow;
         BatchBox.Value = _engine.Cfg.Batch;
@@ -209,6 +210,7 @@ public sealed partial class MainWindow : Window
         await _ana.StopAnalysisAsync();
         _anaPosKey = "";
         _wrByPly.Clear();
+        _wrVisits.Clear();
         DrawWrChart();
         _game.Reset((int)((ComboBoxItem)sizeBox.SelectedItem).Tag, (RuleKind)(int)((ComboBoxItem)ruleBox.SelectedItem).Tag,
             (int)((ComboBoxItem)sideBox.SelectedItem).Tag, _settings.PerMoveMs, _settings.TotalMs);
@@ -352,7 +354,7 @@ public sealed partial class MainWindow : Window
             int anaVisits = _ana.Ana.Visits;
             string vis = anaVisits > 0 ? anaVisits.ToString("N0") : "?";
             App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
-            _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒 · {vis} 节点";
+            _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒";
             DispatcherQueue.TryEnqueue(UpdateStatus);
             if (_game.TotalMs > 0)
             {
@@ -481,6 +483,7 @@ public sealed partial class MainWindow : Window
     private void PruneWrAfter(int ply)
     {
         foreach (var k in _wrByPly.Keys.Where(k => k > ply).ToList()) _wrByPly.Remove(k);
+        foreach (var k in _wrVisits.Keys.Where(k => k > ply).ToList()) _wrVisits.Remove(k);
         DrawWrChart();
     }
 
@@ -582,31 +585,46 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 逐手胜率记录：实时分析关闭时，用分析引擎对“刚落子后的局面”快算一帧，
-    /// 把手数 → 黑方胜率 写进曲线。只花 ~0.5 秒，且和走子引擎是两个进程，不拖慢落子。
+    /// 逐手胜率记录：实时分析关闭时，用分析引擎对“刚落子后的局面”算一帧，写进曲线。
+    /// 关键点：一定要等这一手自己的搜索跑出足够访问数再取值——只等几十毫秒拿到的
+    /// 是网络的原始估值（1~3 次访问），相邻两手能来回跳 0.6% / 99.7%，曲线就是错的。
     /// </summary>
     private async Task RecordPlyAsync(int ply)
     {
         if (_anaOn || ply <= 0 || !_ana.Running || ply > _game.Moves.Count) return;
         if (_wrByPly.ContainsKey(ply)) return;
+        // AI 正在思考（另一个引擎进程在跑 genmove）时不要抢核显，等它走完再补记
+        for (int w = 0; w < 300 && _busy; w++) await Task.Delay(100);
         await _anaGate.WaitAsync();
         try
         {
             if (_anaOn || !_ana.Running || ply > _game.Moves.Count) return;
             await _ana.StopAnalysisAsync();
             await _ana.PositionAsync(_game.Size, _game.Moves.Take(ply));
-            await _ana.StartAnalysisAsync(100);
+            await _ana.StartAnalysisAsync(100);       // StartAnalysisAsync 内部会清空旧快照
             bool got = false;
-            for (int i = 0; i < 16; i++)
+            const int needVisits = 120;               // 没有 120 次访问的胜率只是噪声，宁可先不记
+            for (int i = 0; i < 40; i++)              // 最多等 ~2 秒
             {
-                await Task.Delay(45);
-                if (_ana.Ana.Busy && _ana.Ana.Visits > 0) { got = true; break; }
+                await Task.Delay(50);
+                var a0 = _ana.Ana;
+                if (a0.Busy && a0.Visits >= needVisits) { got = true; break; }
             }
+            var a = _ana.Ana;
             if (got)
             {
-                double wr = _ana.Ana.Winrate;
+                double wr = a.Winrate;
                 int side = ply % 2 == 0 ? 1 : 2;
                 _wrByPly[ply] = side == 1 ? wr : 1 - wr;
+                _wrVisits[ply] = a.Visits;
+            }
+            else if (a.Busy && a.Visits > 0)
+            {
+                // 算力不够也留个点，但标成“估算”，曲线画成淡色
+                double wr = a.Winrate;
+                int side = ply % 2 == 0 ? 1 : 2;
+                _wrByPly[ply] = side == 1 ? wr : 1 - wr;
+                _wrVisits[ply] = a.Visits;
             }
             await _ana.StopAnalysisAsync();
         }
@@ -616,8 +634,9 @@ public sealed partial class MainWindow : Window
         {
             if (!_anaOn && ply == _game.Moves.Count && _wrByPly.TryGetValue(ply, out double cur))
             {
+                _wrVisits.TryGetValue(ply, out int vv);
                 SetWinrateUi(cur, true);
-                AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {_ana.Ana.Visits}";
+                AnaHead.Text = $"胜率 {cur:0.0}% · 曲线记录 · 访问 {vv}" + (vv < 120 ? "（估算）" : "");
             }
             DrawWrChart();
         });
@@ -632,8 +651,13 @@ public sealed partial class MainWindow : Window
         var a = _ana.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
         double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
-        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}";
-        _wrByPly[_game.ViewCount] = blackWr;
+        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}"
+                        + (a.Visits < 120 ? "（估算）" : "");
+        if (a.Visits >= 120)      // 访问太少时别把噪声写进曲线
+        {
+            _wrByPly[_game.ViewCount] = blackWr;
+            _wrVisits[_game.ViewCount] = a.Visits;
+        }
         DrawWrChart();
         SetWinrateUi(blackWr * 100, true);
         _candItems.Clear();
@@ -711,7 +735,8 @@ public sealed partial class MainWindow : Window
 
         // 当前手竖线 + 落点 + 目差标签
         int cur = Math.Clamp(_game.ViewCount, 0, span);
-        double xc = X(cur), yc = Y(last);
+        double curVal = known.TryGetValue(cur, out double cv) ? cv : last;
+        double xc = X(cur), yc = Y(curVal);
         var orange = new SolidColorBrush(Windows.UI.Color.FromArgb(230, 224, 122, 57));
         c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
         {

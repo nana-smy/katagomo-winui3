@@ -132,10 +132,12 @@ public class GtpEngine
         if (Cfg.Style == "solid") over.AddRange(new[] { "cpuctExploration=0.45", "rootPolicyTemperature=1.0" });
         else if (Cfg.Style == "sharp") over.AddRange(new[] { "cpuctExploration=0.95", "rootPolicyTemperature=1.6" });
         if (Cfg.MaxVisits > 0) over.Add($"maxVisits={Cfg.MaxVisits}");
-        // 让它把每步的设定时间用满：默认会在搜索“看起来稳定”时提前收手，
+        // 让它把每步的设定时间用满。KataGo 在胜率看起来稳定时只肯用 40% 的时间，
         // 15 路核显上常常 1.6 秒就停，访问量太少，容易漏看活三这类基本战术。
-        over.Add("searchFactorAfterOnePass=1.0");
-        over.Add("searchFactorAfterTwoPass=1.0");
+        // 注意：searchFactorAfterOnePass / searchFactorAfterTwoPass 在 KataGo 里根本不是合法键
+        // （engine_stderr.log 会报 Unused key），真正起作用的是下面这两个键。
+        over.Add("searchFactorWhenWinning=1.0");
+        over.Add("searchFactorWhenWinningThreshold=0.99");
         // 固定调优缓存目录：解压到不同文件夹也不再重新 autotune（省 40-60 秒）
         try
         {
@@ -404,6 +406,9 @@ public class GtpEngine
 
     public Task<string> StartAnalysisAsync(int intervalMs)
     {
+        // 换局面/重新开始分析时先清空上一次的分析快照，
+        // 否则调用方第一帧读到的还是上一个局面的 visits / winrate（曲线会滞后一手，数值也对不上）。
+        lock (_anaLock) _ana = new Analysis();
         int centi = Math.Clamp(intervalMs / 10, 5, 100);
         return CmdAsync($"kata-analyze {centi} maxmoves 12");
     }
