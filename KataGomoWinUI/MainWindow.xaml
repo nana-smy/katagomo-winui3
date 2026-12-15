@@ -321,7 +321,9 @@
                     <ComboBoxItem Content="1 秒" />
                     <ComboBoxItem Content="3 秒" />
                     <ComboBoxItem Content="5 秒" />
+                    <ComboBoxItem Content="8 秒" />
                     <ComboBoxItem Content="10 秒" />
+                    <ComboBoxItem Content="15 秒" />
                     <ComboBoxItem Content="20 秒" />
                   </ComboBox>
                   <TextBlock Grid.Column="2" Text="总用时" VerticalAlignment="Center" FontSize="12" />
@@ -380,6 +382,11 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <NumberBox Grid.Column="0" x:Name="MaxVisitsBox" Header="每步最多节点（0 不限）" Value="0" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Inline" />
+                  <!-- 核显上每秒只有几十个访问，搜索量几乎全靠“给它多少秒”。
+                       这句话把换算摆出来，省得再猜“为什么设了 3 秒棋还是笨”。 -->
+                  <TextBlock Grid.Column="1" x:Name="SearchRateText" FontSize="11" Opacity="0.75"
+                             VerticalAlignment="Bottom" TextWrapping="Wrap" Margin="6,0,0,4"
+                             Text="搜索量 ≈ 每步秒数 × 每秒访问数（本机实测值走一步后显示）" />
                 </Grid>
                 <TextBlock Text="棋风" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0" />
                 <ComboBox x:Name="StyleBox" HorizontalAlignment="Stretch">

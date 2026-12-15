@@ -90,6 +90,9 @@ public sealed partial class MainWindow : Window
     private (int x, int y)? _hover;
     private double _cell, _ox, _oy;
     private string _lastAiText = "";
+
+    /// <summary>实测每秒访问数（走一步后用真实耗时/访问数更新）。核显上 b18c384 大约 60。</summary>
+    private double _visitsPerSec = 60;
     private static string DataDir => AppContext.BaseDirectory;
 
     public MainWindow()
@@ -111,7 +114,10 @@ public sealed partial class MainWindow : Window
         BatchBox.Value = _engine.Cfg.Batch;
         MaxVisitsBox.Value = _engine.Cfg.MaxVisits;
         StyleBox.SelectedIndex = _engine.Cfg.Style == "solid" ? 0 : _engine.Cfg.Style == "sharp" ? 2 : 1;
-        PerMoveBox.SelectedIndex = _settings.PerMoveMs switch { 1000 => 0, 5000 => 2, 10000 => 3, 20000 => 4, _ => 1 };
+        PerMoveBox.SelectedIndex = _settings.PerMoveMs switch
+        {
+            1000 => 0, 5000 => 2, 8000 => 3, 10000 => 4, 15000 => 5, 20000 => 6, _ => 1
+        };
         TotalBox.SelectedIndex = _settings.TotalMs switch { 600_000 => 1, 1_200_000 => 2, 1_800_000 => 3, _ => 0 };
         ShowCoordSw.IsOn = _settings.ShowCoord;
         ShowNumSw.IsOn = _settings.ShowNum;
@@ -390,7 +396,15 @@ public sealed partial class MainWindow : Window
             }
             string vis = genEval is { } gv && gv.Visits > 0 ? gv.Visits.ToString("N0") : "?";
             App.Log($"aimove {ms} ms, visits {vis}, perMove {_settings.PerMoveMs} ms");
-            _lastAiText = $"AI 上一步 {ms / 1000.0:0.0} 秒";
+            if (ms > 300 && genEval is { } gvv && gvv.Visits > 0 && gvv.Visits < GtpEngine.VisitSaneCap)
+            {
+                _visitsPerSec = gvv.Visits * 1000.0 / ms;
+                if (_visitsPerSec < 1) _visitsPerSec = 60;
+                SearchRateText.Text = $"本机约 {_visitsPerSec:0} 访问/秒：每步 {_settings.PerMoveMs / 1000.0:0.#} 秒 ≈ {_settings.PerMoveMs / 1000.0 * _visitsPerSec:0} 访问";
+            }
+            _lastAiText = genEval is { } gA && gA.Visits > 0
+                ? $"AI 上一步 {ms / 1000.0:0.0} 秒 · {gA.Visits:N0} 访问"
+                : $"AI 上一步 {ms / 1000.0:0.0} 秒";
             DispatcherQueue.TryEnqueue(UpdateStatus);
             if (_game.TotalMs > 0)
             {
@@ -615,7 +629,7 @@ public sealed partial class MainWindow : Window
     private void PerMoveBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (PerMoveBox.SelectedIndex < 0) return;
-        _settings.PerMoveMs = new[] { 1000, 3000, 5000, 10000, 20000 }[PerMoveBox.SelectedIndex];
+        _settings.PerMoveMs = new[] { 1000, 3000, 5000, 8000, 10000, 15000, 20000 }[PerMoveBox.SelectedIndex];
         _game.PerMoveMs = _settings.PerMoveMs; SaveSettings(); UpdateStatus();
     }
 

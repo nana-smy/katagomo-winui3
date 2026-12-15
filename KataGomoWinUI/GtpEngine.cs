@@ -146,6 +146,9 @@ public class GtpEngine
         var over = new List<string> { "basicRule=" + RuleName(rule) };
         over.AddRange(RuleOverrides(rule));
         if (Cfg.Threads > 0) over.Add($"numSearchThreads={Cfg.Threads}");
+        // kata-analyze / kata-genmove_analyze 走的是「分析线程」，默认 1 条；不设它的话
+        // numSearchThreads 对分析通道完全无效，探针和实时分析都只有单线程速度。
+        if (Cfg.Threads > 0) over.Add($"numAnalysisThreads={Cfg.Threads}");
         if (Cfg.CachePow > 0) over.Add($"nnCacheSizePowerOfTwo={Cfg.CachePow}");
         if (Cfg.Batch > 0) over.Add($"nnMaxBatchSize={Cfg.Batch}");
         if (Cfg.Style == "solid") over.AddRange(new[] { "cpuctExploration=0.45", "rootPolicyTemperature=1.0" });
@@ -262,7 +265,7 @@ public class GtpEngine
     public long InfoLines;
 
     /// <summary>单行 info 的根访问数上限；超过就当作残留行丢掉（核显 3 秒最多一两千访问）。</summary>
-    public const int VisitSaneCap = 50_000;
+    public const int VisitSaneCap = 5_000;
 
     /// <summary>
     /// 给探针/分析用的硬上限。kata-genmove_analyze 走的是时钟预算，一旦时钟被
@@ -327,11 +330,15 @@ public class GtpEngine
         }
         if (a.Moves.Count > 0) { a.Winrate = a.Moves[0].Winrate; a.Score = a.Moves[0].Score; }
         long sum = 0; foreach (var m in a.Moves) sum += m.Visits; a.Visits = (int)Math.Min(int.MaxValue, sum);
-        // 核显上 3 秒搜索的根访问数在几百到两千量级。出现百万级的行只有两种来源：
-        // 上一条 analyze 没吐完的残留行（里面带着跑了几分钟的累计数），或者 info 字段被读串。
-        // 这种行如果被当成“这一手的估值”收下，胜率会直接跳到 0%/100%，曲线尾段整片假。
-        // 宁可少记一手（曲线空一格），也不要把垃圾写进 _wrByPly。
-        if (a.Visits > VisitSaneCap) { App.Log($"[info] 丢弃异常行 visits={a.Visits} moves={a.Moves.Count}"); return; }
+        // 实测：15 路核显上每秒只跑得动 40 个左右访问，3 秒理应一两百。一旦某行访问数
+        // 冲到几十万上百万，那不是真的搜了这么多，而是“局面已被判定（连五/必胜）”时
+        // KataGo 把终局节点的访问数整片传上来（同一条 info 行里 utility=1、winrate=1）。
+        // 这种行的胜率是真的，不能丢；但访问数不能照抄，否则界面上的“访问”会变得毫无意义。
+        if (a.Visits > VisitSaneCap)
+        {
+            App.Log($"[info] 终局/异常行 visits={a.Visits} wr={a.Winrate:0.0000} (访问数已截断)");
+            a.Visits = VisitSaneCap;
+        }
 
         if (_captureGen)
         {
