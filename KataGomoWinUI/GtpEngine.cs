@@ -406,7 +406,9 @@ public class GtpEngine
     {
         if (sec < 1) sec = 1;
         int secInt = (int)Math.Round(sec);
-        if (secInt != _timeSec) { await CmdAsync($"time_settings 0 {secInt} 1"); _timeSec = secInt; }
+        // 第三个参数是 lagBuffer（秒）。原来是 1，等于每步白扣 1 秒：
+        // 设 3 秒实际只搜 2 秒、设 1 秒几乎没时间思考。
+        if (secInt != _timeSec) { await CmdAsync($"time_settings 0 {secInt} 0.1"); _timeSec = secInt; }
         LastGenInfo = "";
         return await CmdAsync("genmove " + (side == 1 ? "b" : "w"), (int)((sec + 90) * 1000));
     }

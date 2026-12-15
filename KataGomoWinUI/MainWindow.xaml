@@ -86,6 +86,7 @@
       <Grid.RowDefinitions>
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
       <Border x:Name="BoardCard" Grid.Row="0" CornerRadius="10"
@@ -95,12 +96,19 @@
         <Grid>
           <Image x:Name="BoardImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                  PointerPressed="Board_PointerPressed" PointerMoved="Board_PointerMoved" PointerExited="Board_PointerExited" />
-          <TextBlock x:Name="BoardHint" Text="" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                     Margin="0,0,0,10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
       </Border>
 
-      <Grid Grid.Row="1" Margin="4,10,4,0">
+      <!-- 摆子/屏蔽提示：单独一行实体胶囊，绝不压在棋盘上 -->
+      <Border x:Name="BoardHintHost" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center"
+              Margin="0,8,0,0" Padding="11,4" CornerRadius="11"
+              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+        <TextBlock x:Name="BoardHint" Text="" FontSize="12.5"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </Border>
+
+      <Grid Grid.Row="2" Margin="4,10,4,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
@@ -162,7 +170,7 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" Text="局面分析" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="黑方胜率" FontSize="11" VerticalAlignment="Center"
+            <TextBlock Grid.Column="1" Text="左黑 · 右白" FontSize="11" VerticalAlignment="Center"
                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
           </Grid>
 
@@ -171,22 +179,29 @@
             <Canvas x:Name="WrChart" SizeChanged="WrChart_SizeChanged" />
           </Grid>
 
-          <!-- 黑白胜率对分条 -->
-          <Grid Grid.Row="2" Height="18" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition x:Name="WrBlackCol" Width="1*" />
-              <ColumnDefinition x:Name="WrWhiteCol" Width="1*" />
-            </Grid.ColumnDefinitions>
-            <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="4" />
-            <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="4,0,0,4" />
-            <TextBlock x:Name="WrBlackPct" Text="50.0%" FontSize="10" FontWeight="SemiBold" Foreground="White"
-                       VerticalAlignment="Center" Margin="8,0,0,0" />
-            <TextBlock Grid.Column="1" x:Name="WrWhitePct" Text="50.0%" FontSize="10" FontWeight="SemiBold"
-                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
-                       Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-            <!-- 外框：压在填充之上，勾出条形边界 -->
-            <Border Grid.ColumnSpan="2" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
-                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Background="Transparent" />
+          <!-- 黑白胜率对分条：数值放在条外（左黑右白），避免窄色块里的数字被裁掉、读成相反的胜方 -->
+          <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="1,0,1,3">
+              <TextBlock x:Name="WrBlackPct" Text="黑 —" FontSize="10.5" FontWeight="SemiBold"
+                         HorizontalAlignment="Left" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock x:Name="WrWhitePct" Text="白 —" FontSize="10.5" FontWeight="SemiBold"
+                         HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+            <Grid Grid.Row="1" Height="14">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="WrBlackCol" Width="1*" />
+                <ColumnDefinition x:Name="WrWhiteCol" Width="1*" />
+              </Grid.ColumnDefinitions>
+              <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="4" />
+              <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="4,0,0,4" />
+              <!-- 外框：压在填充之上，勾出条形边界 -->
+              <Border Grid.ColumnSpan="2" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
+                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Background="Transparent" />
+            </Grid>
           </Grid>
 
           <TextBlock Grid.Row="3" x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="11.5"

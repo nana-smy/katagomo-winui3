@@ -206,6 +206,14 @@ public sealed partial class MainWindow : Window
             Title = "新局", PrimaryButtonText = "开始", CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary, Content = panel, XamlRoot = Root.XamlRoot,
         };
+        // 默认的 ContentDialog 用半透明亚克力底色，棋盘格线会透过来
+        try
+        {
+            dlg.Background = new SolidColorBrush(_settings.Dark
+                ? Windows.UI.Color.FromArgb(255, 34, 36, 40)
+                : Windows.UI.Color.FromArgb(255, 249, 249, 250));
+        }
+        catch { }
         if (await dlg.ShowAsync() != ContentDialogResult.Primary) return;
 
         await _ana.StopAnalysisAsync();
@@ -408,8 +416,13 @@ public sealed partial class MainWindow : Window
     private async Task ResyncEngineAsync()
     {
         if (!_engine.Running) return;
-        await SetAnalysisAsync(false);
+        // 只打断正在跑的分析，绝不能把用户的分析开关关掉：
+        // 以前这里调 SetAnalysisAsync(false)，一复盘分析就被静默关闭，
+        // 胜率条、曲线、目差药丸还挂着上一局的旧数值。
+        await _ana.StopAnalysisAsync();
+        _anaPosKey = "";
         await _engine.PositionAsync(_game.Size, _game.Moves);
+        SyncWrFromHistory(_game.ViewCount);
         if (_anaOn) await RunAnalysisAsync();
     }
 
@@ -495,14 +508,22 @@ public sealed partial class MainWindow : Window
     {
         if (!ReferenceEquals(sender, ModeButtons)) return;
         _mode = Math.Max(0, ModeButtons.SelectedIndex);
-        BoardHint.Text = _mode switch
+        SetBoardHint(_mode switch
         {
             1 => "摆子模式：点空白处放黑子",
             2 => "摆子模式：点空白处放白子",
             3 => "摆子模式：点棋子移除",
             4 => "屏蔽模式：点棋盘切换屏蔽点",
             _ => "",
-        };
+        });
+    }
+
+    /// <summary>摆子/屏蔽提示写成棋盘下方一整条，不再浮在棋盘图像上叠字。</summary>
+    private void SetBoardHint(string? text)
+    {
+        if (BoardHint == null || BoardHintHost == null) return;
+        BoardHint.Text = text ?? "";
+        BoardHintHost.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void EditDone_Click(object sender, RoutedEventArgs e)
@@ -598,6 +619,9 @@ public sealed partial class MainWindow : Window
             await _ana.StopAnalysisAsync();
             _candItems.Clear();
             AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+            // 关掉分析后，胜率条 / 曲线 / 药丸要立刻回到“当前这一手”的记录值，不能留旧局面的数
+            SyncWrFromHistory(_game.ViewCount);
+            DrawWrChart();
             Redraw();
         }
         else await RunAnalysisAsync();
@@ -689,7 +713,8 @@ public sealed partial class MainWindow : Window
         var a = _ana.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
         double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
-        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 目数 {a.Score:+0.0;-0.0} · 访问 {a.Visits}"
+        double blackScore = side == 1 ? a.Score : -a.Score;   // KataGo 的 scoreMean 是“行棋方”视角
+        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 黑目数 {blackScore:+0.0;-0.0} · 访问 {a.Visits}"
                         + (a.Visits < 120 ? "（估算）" : "");
         if (a.Visits >= 120)      // 访问太少时别把噪声写进曲线
         {
@@ -737,7 +762,8 @@ public sealed partial class MainWindow : Window
         });
 
         var known = new SortedDictionary<int, double>(_wrByPly);
-        int maxPly = Math.Max(known.Count > 0 ? known.Keys.Max() : 0, _game.Moves.Count);
+        // 只画到当前这一手：复盘往回走时，后面的点不能还挂在图上（会显示上一局的走势）
+        int maxPly = Math.Max(1, _game.ViewCount);
         int span = Math.Max(10, maxPly);
         double X(int ply) => ply / (double)span * w;
 
@@ -789,7 +815,7 @@ public sealed partial class MainWindow : Window
         Canvas.SetLeft(dot, xc - 3); Canvas.SetTop(dot, yc - 3);
         c.Children.Add(dot);
 
-        if (_ana.Ana.Busy && _ana.Ana.Visits > 0)
+        if (_anaOn && _ana.Ana.Busy && _ana.Ana.Visits > 0)
         {
             int sideNow = _game.ViewCount % 2 == 0 ? 1 : 2;
             double blackScore = sideNow == 1 ? _ana.Ana.Score : -_ana.Ana.Score;
@@ -803,7 +829,7 @@ public sealed partial class MainWindow : Window
             };
             pill.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             double pw = pill.DesiredSize.Width, ph = pill.DesiredSize.Height;
-            Canvas.SetLeft(pill, Math.Max(0, Math.Min(w - pw, xc - pw - 4)));
+            Canvas.SetLeft(pill, Math.Max(2, Math.Min(Math.Max(2, w - pw - 2), xc - pw - 4)));
             Canvas.SetTop(pill, Math.Clamp(yc - ph - 4, 0, h - ph));
             c.Children.Add(pill);
         }
@@ -816,11 +842,8 @@ public sealed partial class MainWindow : Window
         double whitePct = 100 - blackPct;
         WrBlackCol.Width = new GridLength(Math.Max(0.001, blackPct), GridUnitType.Star);
         WrWhiteCol.Width = new GridLength(Math.Max(0.001, whitePct), GridUnitType.Star);
-        WrBlackPct.Text = hasData ? $"{blackPct:0.0}%" : "—";
-        WrWhitePct.Text = hasData ? $"{whitePct:0.0}%" : "—";
-        WrBlackPct.Foreground = new SolidColorBrush(blackPct > 22
-            ? Windows.UI.Color.FromArgb(255, 255, 255, 255)
-            : Windows.UI.Color.FromArgb(255, 40, 40, 44));
+        WrBlackPct.Text = hasData ? $"黑 {blackPct:0.0}%" : "黑 —";
+        WrWhitePct.Text = hasData ? $"{whitePct:0.0}% 白" : "白 —";
     }
 
     private void AnaClear_Click(object sender, RoutedEventArgs e) { _balancePt = null; Redraw(); }
@@ -1313,7 +1336,7 @@ public sealed partial class MainWindow : Window
                 using (var s = wb.PixelBuffer.AsStream()) s.Write(buf, 0, buf.Length);
                 BoardImage.Source = wb;
             }
-            catch (Exception ex2) { App.Log("WriteableBitmap failed: " + ex2.Message); BoardHint.Text = "棋盘渲染失败，见 winui.log"; }
+            catch (Exception ex2) { App.Log("WriteableBitmap failed: " + ex2.Message); SetBoardHint("棋盘渲染失败，见 winui.log"); }
         }
     }
 
