@@ -177,13 +177,16 @@
               <ColumnDefinition x:Name="WrBlackCol" Width="1*" />
               <ColumnDefinition x:Name="WrWhiteCol" Width="1*" />
             </Grid.ColumnDefinitions>
-            <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="3" />
-            <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="3,0,0,3" />
+            <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="4" />
+            <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="4,0,0,4" />
             <TextBlock x:Name="WrBlackPct" Text="50.0%" FontSize="10" FontWeight="SemiBold" Foreground="White"
-                       VerticalAlignment="Center" Margin="7,0,0,0" />
+                       VerticalAlignment="Center" Margin="8,0,0,0" />
             <TextBlock Grid.Column="1" x:Name="WrWhitePct" Text="50.0%" FontSize="10" FontWeight="SemiBold"
-                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            <!-- 外框：压在填充之上，勾出条形边界 -->
+            <Border Grid.ColumnSpan="2" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
+                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Background="Transparent" />
           </Grid>
 
           <TextBlock Grid.Row="3" x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="11.5"
