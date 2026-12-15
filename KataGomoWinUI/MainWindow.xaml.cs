@@ -127,6 +127,7 @@ public sealed partial class MainWindow : Window
         Root.RequestedTheme = _settings.Dark ? ElementTheme.Dark : ElementTheme.Light;
 
         SetWinrateUi(50, false);
+        ResizeToWorkArea();
         _engine.NoteChanged += n => DispatcherQueue.TryEnqueue(() => { EngineText.Text = n; });
         _engine.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
         _ana.AnalysisChanged += () => DispatcherQueue.TryEnqueue(UpdateAnalysisUi);
@@ -250,7 +251,7 @@ public sealed partial class MainWindow : Window
         _candItems.Clear();
         _lastAiText = "";
         SetWinrateUi(50, false);
-        AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+        AnaHead.Text = "黑胜率 — · 访问 —";
         DrawWrChart();
         Redraw();
     }
@@ -563,7 +564,7 @@ public sealed partial class MainWindow : Window
         else
         {
             SetWinrateUi(50, false);
-            AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+            AnaHead.Text = "黑胜率 — · 访问 —";
         }
     }
 
@@ -692,7 +693,7 @@ public sealed partial class MainWindow : Window
         {
             await _ana.StopAnalysisAsync();
             _candItems.Clear();
-            AnaHead.Text = "胜率 — · 目数 — · 访问 —";
+            AnaHead.Text = "黑胜率 — · 访问 —";
             // 关掉分析后，胜率条 / 曲线 / 药丸要立刻回到“当前这一手”的记录值，不能留旧局面的数
             SyncWrFromHistory(_game.ViewCount);
             DrawWrChart();
@@ -780,11 +781,10 @@ public sealed partial class MainWindow : Window
         var a = _ana.Ana;
         int side = _game.ViewCount % 2 == 0 ? 1 : 2;
         double blackWr = side == 1 ? a.Winrate : 1 - a.Winrate;
-        // 实测：这个 gomoku 权重吐出来的 scoreMean 已经是「黑方视角」（白方行棋、
-        // 黑方领先时同样是正数），以前按“行棋方视角”再翻一次符号，会和胜率互相打脸：
-        // 明明是黑 90%，却显示黑目数 -14.6。
-        double blackScore = a.Score;
-        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 黑目数 {blackScore:+0.0;-0.0} · 访问 {a.Visits}"
+        // 这个 gomoku 权重的 scoreMean 在五子棋里没有“目”的含义：实测必胜局面 scoreMean
+        // 6.6e-12、必败局面 0、均势 0.0166，全是接近 0 的噪声；以前拿它当“目数”显示，
+        // 就出现了「黑胜率 0.9% · 黑目数 +0.8」这种自相矛盾。直接不显示。
+        AnaHead.Text = $"黑胜率 {blackWr * 100:0.0}% · 访问 {a.Visits}"
                         + (a.Visits < 120 ? "（估算）" : "");
         if (a.Visits >= 120)      // 访问太少时别把噪声写进曲线
         {
@@ -804,6 +804,28 @@ public sealed partial class MainWindow : Window
         Redraw();
     }
 
+    /// <summary>
+    /// 默认窗口按屏幕工作区开，占 92%。窗口偏小时右侧分析卡会被压扁（曲线、对分条挤在一起），
+    /// 以前只能靠用户自己最大化。
+    /// </summary>
+    private void ResizeToWorkArea()
+    {
+        try
+        {
+            var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id,
+                Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
+            int w = Math.Max(1280, (int)(area.Width * 0.92));
+            int h = Math.Max(820, (int)(area.Height * 0.92));
+            if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p)
+            {
+                p.Restore();
+                AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(
+                    area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
+            }
+        }
+        catch { }
+    }
+
     private void WrChart_SizeChanged(object sender, SizeChangedEventArgs e) => DrawWrChart();
 
     /// <summary>胜率曲线：x = 手数，y = 黑方胜率（上高下低），50% 处一条虚线。</summary>
@@ -814,6 +836,8 @@ public sealed partial class MainWindow : Window
         c.Children.Clear();
         double w = c.ActualWidth, h = c.ActualHeight;
         if (w < 40 || h < 24) return;
+        // Canvas 默认不裁剪子元素：面板被压扁时，曲线/竖线会画到下面的对分条上（叠字 bug）
+        c.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, w, h) };
 
         bool dark = _settings.Dark;
         double padT = 10, padB = 10;
@@ -886,7 +910,7 @@ public sealed partial class MainWindow : Window
                 StrokeLineJoin = PenLineJoin.Round,
             });
 
-        // 当前手竖线 + 落点 + 目差标签
+        // 当前手竖线 + 落点
         int cur = Math.Clamp(_game.ViewCount, 0, span);
         double curVal = known.TryGetValue(cur, out double cv) ? cv : last;
         double xc = X(cur), yc = Y(curVal);
@@ -904,23 +928,8 @@ public sealed partial class MainWindow : Window
         Canvas.SetLeft(dot, xc - 3); Canvas.SetTop(dot, yc - 3);
         c.Children.Add(dot);
 
-        if (_anaOn && _ana.Ana.Busy && _ana.Ana.Visits > 0)
-        {
-            double blackScore = _ana.Ana.Score;   // 引擎给的 scoreMean 已是黑方视角
-            string txt = $"目差 {blackScore:+0.00;-0.00}";
-            var tb = new TextBlock { Text = txt, FontSize = 9.5, Foreground = new SolidColorBrush(curveC) };
-            var pill = new Border
-            {
-                Child = tb, CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 1, 6, 1),
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(dark ? (byte)60 : (byte)30, 128, 128, 128)),
-                BorderBrush = mid, BorderThickness = new Thickness(1),
-            };
-            pill.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            double pw = pill.DesiredSize.Width, ph = pill.DesiredSize.Height;
-            Canvas.SetLeft(pill, Math.Max(2, Math.Min(Math.Max(2, w - pw - 2), xc - pw - 4)));
-            Canvas.SetTop(pill, Math.Clamp(yc - ph - 4, 0, h - ph));
-            c.Children.Add(pill);
-        }
+        // 这里以前还画一个“目差 +0.8”的药丸，压在曲线上；scoreMean 在五子棋权重下是噪声，
+        // 药丸跟着一起去掉。
     }
 
     /// <summary>右侧黑白胜率对分条 + 数值。</summary>
@@ -1389,15 +1398,18 @@ public sealed partial class MainWindow : Window
         };
         if (_anaOn && _ana.Ana.Busy)
         {
-            int k = 0;
-            // 只画前 6 个，标“名次”而不是两位数的胜率：局面上 8 个圆点 + 两位数挤在一起
-            // 既看不清又盖住棋盘（截图里像一堆乱码），胜率留在右侧候选列表里看。
-            foreach (var m in _ana.Ana.Moves.Take(6))
+            // 棋盘点上的候选标记只画“点”，不再写名次数字：棋盘上已经有一层手数编号，
+            // 再叠一层数字会和棋子、和相邻候选点糊在一起（截图里像乱码）。名次和胜率
+            // 都留在右侧候选列表里看。相邻候选点（间距 < 2 格）只保留靠前那个。
+            var picked = new List<(int x, int y)>();
+            foreach (var m in _ana.Ana.Moves.Take(12))
             {
                 var pt = GtpEngine.ParseGtpPoint(m.Move, _game.Size);
                 if (pt == null || board.At(pt.Value.x, pt.Value.y) != 0) continue;
-                o.Candidates.Add((pt.Value.x, pt.Value.y, (k + 1).ToString(), k == 0));
-                k++;
+                if (picked.Any(q => Math.Max(Math.Abs(q.x - pt.Value.x), Math.Abs(q.y - pt.Value.y)) < 2)) continue;
+                picked.Add(pt.Value);
+                o.Candidates.Add((pt.Value.x, pt.Value.y, "", picked.Count == 1));
+                if (picked.Count >= 5) break;
             }
         }
         if (_balancePt.HasValue && board.At(_balancePt.Value.x, _balancePt.Value.y) == 0)

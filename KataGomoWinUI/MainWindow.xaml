@@ -163,66 +163,70 @@
       <Border Grid.Row="1" Margin="12,10,12,10" CornerRadius="10" Padding="14,10"
               Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-          <Grid Grid.Row="0" Margin="0,0,0,6">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="局面分析" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="左黑 · 右白" FontSize="11" VerticalAlignment="Center"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-          </Grid>
-
-          <!-- 胜率走势：仿智子，细曲线 + 50% 中线 + 当前手竖线 -->
-          <Grid Grid.Row="1" Height="66" Margin="0,0,0,2">
-            <Canvas x:Name="WrChart" SizeChanged="WrChart_SizeChanged" />
-          </Grid>
-
-          <!-- 黑白胜率对分条：数值放在条外（左黑右白），避免窄色块里的数字被裁掉、读成相反的胜方 -->
-          <Grid Grid.Row="2" Margin="0,0,0,8">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid Grid.Row="0" Margin="1,0,1,3">
-              <TextBlock x:Name="WrBlackPct" Text="黑 —" FontSize="10.5" FontWeight="SemiBold"
-                         HorizontalAlignment="Left" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              <TextBlock x:Name="WrWhitePct" Text="白 —" FontSize="10.5" FontWeight="SemiBold"
-                         HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </Grid>
-            <Grid Grid.Row="1" Height="14">
+        <!-- 窗口较窄时这块高度会被压缩：内容放滚动容器里，宁可滚动也不能把胜率条/数值挤掉。
+             图表 Canvas 的图形不会自动裁剪，被压缩时会溢出压到下面的对分条上（截图里的“叠字”）。 -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <Grid Margin="0,0,0,6">
               <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="WrBlackCol" Width="1*" />
-                <ColumnDefinition x:Name="WrWhiteCol" Width="1*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="4" />
-              <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="4,0,0,4" />
-              <!-- 外框：压在填充之上，勾出条形边界 -->
-              <Border Grid.ColumnSpan="2" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
-                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Background="Transparent" />
+              <TextBlock Grid.Column="0" Text="局面分析" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="左黑 · 右白" FontSize="11" VerticalAlignment="Center"
+                         Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
             </Grid>
-          </Grid>
 
-          <TextBlock Grid.Row="3" x:Name="AnaHead" Text="胜率 — · 目数 — · 访问 —" FontSize="11.5"
-                     Margin="0,0,0,6" TextWrapping="Wrap"
-                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <!-- 胜率走势：仿智子，细曲线 + 50% 中线 + 当前手竖线 -->
+            <Grid Height="66" Margin="0,0,0,2">
+              <Canvas x:Name="WrChart" SizeChanged="WrChart_SizeChanged" />
+            </Grid>
 
-          <Border Grid.Row="4" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="6,4">
-            <ListView x:Name="CandList" SelectionMode="None" Background="Transparent" BorderThickness="0"
-                      ScrollViewer.VerticalScrollBarVisibility="Auto">
-              <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                  <Setter Property="MinHeight" Value="21" />
-                  <Setter Property="Padding" Value="3,0" />
-                  <Setter Property="FontSize" Value="11.5" />
-                  <Setter Property="FontFamily" Value="Consolas" />
-                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                </Style>
-              </ListView.ItemContainerStyle>
-            </ListView>
-          </Border>
-        </Grid>
+            <!-- 黑白胜率对分条：数值放在条外（左黑右白），避免窄色块里的数字被裁掉、读成相反的胜方 -->
+            <Grid Margin="0,0,0,8">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0" Margin="1,0,1,3">
+                <TextBlock x:Name="WrBlackPct" Text="黑 —" FontSize="10.5" FontWeight="SemiBold"
+                           HorizontalAlignment="Left" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="WrWhitePct" Text="白 —" FontSize="10.5" FontWeight="SemiBold"
+                           HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              </Grid>
+              <Grid Grid.Row="1" Height="14">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition x:Name="WrBlackCol" Width="1*" />
+                  <ColumnDefinition x:Name="WrWhiteCol" Width="1*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.ColumnSpan="2" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="4" />
+                <Border Grid.Column="0" x:Name="WrBlackFill" Background="#FF2A2A2E" CornerRadius="4,0,0,4" />
+                <!-- 外框：压在填充之上，勾出条形边界 -->
+                <Border Grid.ColumnSpan="2" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
+                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Background="Transparent" />
+              </Grid>
+            </Grid>
+
+            <TextBlock x:Name="AnaHead" Text="黑胜率 — · 访问 —" FontSize="11.5"
+                       Margin="0,0,0,6" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+            <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="6" Padding="6,4">
+              <ListView x:Name="CandList" SelectionMode="None" Background="Transparent" BorderThickness="0"
+                        MaxHeight="230" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListView.ItemContainerStyle>
+                  <Style TargetType="ListViewItem">
+                    <Setter Property="MinHeight" Value="21" />
+                    <Setter Property="Padding" Value="3,0" />
+                    <Setter Property="FontSize" Value="11.5" />
+                    <Setter Property="FontFamily" Value="Consolas" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                  </Style>
+                </ListView.ItemContainerStyle>
+              </ListView>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
       </Border>
 
       <!-- 底部命令行（仿弈心 textcommand） -->

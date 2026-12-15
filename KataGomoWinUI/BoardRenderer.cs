@@ -189,10 +189,20 @@ public static class BoardRenderer
             {
                 var (dx, dy) = ToDisplay(cxd, cyd, n, o.Rot, o.Flip);
                 double px = ox + dx * cell, py = oy + dy * cell;
-                double r = cell * (best ? 0.46 : 0.36);
-                FillCircle(buf, W, H, px, py, r, best ? Color.FromArgb(190, 0, 100, 190) : Color.FromArgb(140, 60, 130, 210));
-                Ring(buf, W, H, px, py, r, Color.FromArgb(230, 255, 255, 255), Math.Max(1.5, cell * 0.05));
-                DrawText(buf, W, H, (int)px, (int)py - cs, label, cs, Color.FromArgb(255, 255, 255, 255), Color.FromArgb(160, 0, 0, 0));
+                if (string.IsNullOrEmpty(label))
+                {
+                    // 只有“点”：最佳点实心深蓝，其余半透明小圆点，不写字，绝不会和棋子编号叠字
+                    double rr = cell * (best ? 0.30 : 0.20);
+                    FillCircle(buf, W, H, px, py, rr, best ? Color.FromArgb(215, 0, 100, 190) : Color.FromArgb(130, 60, 130, 210));
+                    Ring(buf, W, H, px, py, rr, Color.FromArgb(225, 255, 255, 255), Math.Max(1.2, cell * 0.045));
+                }
+                else
+                {
+                    double r = cell * (best ? 0.46 : 0.36);
+                    FillCircle(buf, W, H, px, py, r, best ? Color.FromArgb(190, 0, 100, 190) : Color.FromArgb(140, 60, 130, 210));
+                    Ring(buf, W, H, px, py, r, Color.FromArgb(230, 255, 255, 255), Math.Max(1.5, cell * 0.05));
+                    DrawText(buf, W, H, (int)px, (int)py - cs, label, cs, Color.FromArgb(255, 255, 255, 255), Color.FromArgb(160, 0, 0, 0));
+                }
             }
         }
 
