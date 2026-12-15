@@ -240,8 +240,12 @@
             <TextBox x:Name="GtpBox" Grid.Column="0" PlaceholderText="GTP 命令，如 showboard" FontSize="12" KeyDown="GtpBox_KeyDown" />
             <Button Grid.Column="1" Content="发送" Click="GtpSend_Click" Padding="12,5" Margin="8,0,0,0" FontSize="12" />
           </Grid>
-          <TextBox x:Name="GtpLog" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                   MinHeight="60" MaxHeight="96" FontSize="11" FontFamily="Consolas" />
+          <!-- showboard 输出是 15 行 ASCII 棋盘：以前 MaxHeight=96 只露两行，
+               而且 Wrap 会把列数挤断，看起来像“被裁切”。改成不换行 + 横向滚动 + 更高。 -->
+          <TextBox x:Name="GtpLog" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                   MinHeight="60" MaxHeight="230" FontSize="11" FontFamily="Consolas"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" />
         </Grid>
       </Border>
     </Grid>

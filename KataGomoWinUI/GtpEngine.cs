@@ -261,6 +261,21 @@ public class GtpEngine
 
     public long InfoLines;
 
+    /// <summary>单行 info 的根访问数上限；超过就当作残留行丢掉（核显 3 秒最多一两千访问）。</summary>
+    public const int VisitSaneCap = 50_000;
+
+    /// <summary>
+    /// 给探针/分析用的硬上限。kata-genmove_analyze 走的是时钟预算，一旦时钟被
+    /// time_settings 改乱（比如探针前后要清时钟）就可能变成“不限时间”，
+    /// 表现是某一步突然跑十几秒、访问数冲到百万级。设一个访问上限就等于给它加保险丝。
+    /// </summary>
+    public async Task SetMaxVisitsAsync(int n)
+    {
+        if (!Running) return;
+        var r = await CmdAsync($"kata-set-param maxVisits {n}", 3000);
+        if (r.StartsWith("?")) App.Log($"[engine] kata-set-param maxVisits {n} rejected: {r}");
+    }
+
     private void ParseInfo(string line)
     {
         if (++InfoLines % 200 == 1) App.Log($"info lines {InfoLines} busy -> ui");
@@ -312,6 +327,11 @@ public class GtpEngine
         }
         if (a.Moves.Count > 0) { a.Winrate = a.Moves[0].Winrate; a.Score = a.Moves[0].Score; }
         long sum = 0; foreach (var m in a.Moves) sum += m.Visits; a.Visits = (int)Math.Min(int.MaxValue, sum);
+        // 核显上 3 秒搜索的根访问数在几百到两千量级。出现百万级的行只有两种来源：
+        // 上一条 analyze 没吐完的残留行（里面带着跑了几分钟的累计数），或者 info 字段被读串。
+        // 这种行如果被当成“这一手的估值”收下，胜率会直接跳到 0%/100%，曲线尾段整片假。
+        // 宁可少记一手（曲线空一格），也不要把垃圾写进 _wrByPly。
+        if (a.Visits > VisitSaneCap) { App.Log($"[info] 丢弃异常行 visits={a.Visits} moves={a.Moves.Count}"); return; }
 
         if (_captureGen)
         {

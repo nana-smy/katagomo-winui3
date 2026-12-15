@@ -691,7 +691,12 @@ public sealed partial class MainWindow : Window
             await _ana.StopAnalysisAsync();
             await _ana.PositionAsync(_game.Size, _game.Moves.Take(ply));
             int side = ply % 2 == 0 ? 1 : 2;          // 该局面轮到谁走
-            await _ana.GenMoveAsync(side, 1);
+            // 探针必须有时长保险丝：只看时钟的话，ClearClockAsync 刚把时钟放宽到 86400 秒，
+            // 一旦 time_settings 没生效，这一步就会跑几十秒、访问数冲到百万级。
+            // 加一个访问上限（800 访问在核显上约 1~2 秒），无论时钟怎么变都跑不飞。
+            await _ana.SetMaxVisitsAsync(800);
+            try { await _ana.GenMoveAsync(side, 1); }
+            finally { await _ana.SetMaxVisitsAsync(0); }
             _ana.InvalidatePosition();                // 探针真的挪了引擎局面
             var ge = _ana.LastGenEval;
             if (ge is { } e && e.Winrate > 0)
@@ -969,7 +974,13 @@ public sealed partial class MainWindow : Window
         if (cmd.Length == 0) return;
         if (!_engine.Running) await StartEngineAsync();
         var rep = await _engine.CmdAsync(cmd, 30_000);
-        GtpLog.Text = "> " + cmd + "\r\n" + rep + "\r\n\r\n" + GtpLog.Text;
+        // 应答里的空 "=" 是 GTP 的状态行，留着只会把棋盘顶下去；顺手把行尾 \r 清掉，
+        // 否则 showboard 的 ASCII 棋盘在 TextBox 里会多出一堆空行。
+        var body = string.Join("\n", rep.Split('\n')
+            .Select(t => t.TrimEnd('\r'))
+            .Where(t => t.Trim().Length > 0 && t.Trim() != "="));
+        GtpLog.Text = "> " + cmd + "\n" + body + "\n\n" + GtpLog.Text;
+        if (GtpLog.Text.Length > 20000) GtpLog.Text = GtpLog.Text[..20000];
     }
 
     // ---------- 开局库 ----------
