@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace KataGomoWinUI;
 
-public enum RuleKind { Freestyle = 0, Standard = 1, Renju = 2 }
+public enum RuleKind { Freestyle = 0, Standard = 1, Renju = 2, Caro = 3 }
 
 /// <summary>纯棋盘：落子、连五、禁手、候选点。坐标 (x=列, y=行)，原点左上。</summary>
 public class Board
@@ -41,14 +41,31 @@ public class Board
         return n;
     }
 
+    /// <summary>
+    /// 四种规则的成五判定：
+    /// 自由 Freestyle —— 五连及以上都算赢；
+    /// 标准 Standard —— 五连算赢，白方可长连取胜，黑方长连是禁手（不算赢）；
+    /// 连珠 Renju —— 五连算赢，白方可长连取胜，黑方另有长连 / 四四 / 三三禁手；
+    /// 卡罗 Caro —— 只有正好五连算赢，六子及以上谁都不算赢。
+    /// </summary>
     public bool IsWin(int x, int y, int c, RuleKind rule)
     {
         foreach (var d in Dirs)
         {
             int l = RunLen(x, y, d.dx, d.dy, c);
-            if (l == 5) return true;
-            if (l > 5 && rule == RuleKind.Freestyle) return true;
-            if (l > 5 && rule == RuleKind.Renju && c == 2) return true;
+            switch (rule)
+            {
+                case RuleKind.Freestyle:
+                    if (l >= 5) return true;
+                    break;
+                case RuleKind.Caro:
+                    if (l == 5) return true;
+                    break;
+                default:                      // Standard / Renju
+                    if (l == 5) return true;
+                    if (l > 5 && c == 2) return true;
+                    break;
+            }
         }
         return false;
     }
@@ -77,8 +94,8 @@ public class Board
         return cnt;
     }
 
-    /// <summary>连珠规则黑棋禁手（长连 / 四四 / 三三）。</summary>
-    public (bool forbidden, string why) Forbidden(int x, int y)
+    /// <summary>黑棋禁手：标准规则只禁长连，连珠规则另外禁四四 / 三三。</summary>
+    public (bool forbidden, string why) Forbidden(int x, int y, RuleKind rule = RuleKind.Renju)
     {
         if (At(x, y) != 0) return (false, "");
         Set(x, y, 1);
@@ -105,8 +122,11 @@ public class Board
         bool over = Overline(x, y);
         Set(x, y, 0);
         if (over) return (true, "长连");
-        if (fours >= 2) return (true, "四四");
-        if (threes >= 2) return (true, "三三");
+        if (rule == RuleKind.Renju)
+        {
+            if (fours >= 2) return (true, "四四");
+            if (threes >= 2) return (true, "三三");
+        }
         return (false, "");
     }
 
@@ -121,14 +141,14 @@ public class Board
         return false;
     }
 
-    public List<(int x, int y)> ForbiddenPoints(int limit)
+    public List<(int x, int y)> ForbiddenPoints(int limit, RuleKind rule = RuleKind.Renju)
     {
         var outp = new List<(int, int)>();
         for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
             {
                 if (At(x, y) != 0 || !NearStone(x, y, 2)) continue;
-                if (Forbidden(x, y).forbidden)
+                if (Forbidden(x, y, rule).forbidden)
                 {
                     outp.Add((x, y));
                     if (limit > 0 && outp.Count >= limit) return outp;

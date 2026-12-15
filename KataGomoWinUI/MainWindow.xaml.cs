@@ -188,9 +188,10 @@ public sealed partial class MainWindow : Window
         sizeBox.SelectedIndex = _game.Size - 10;
 
         var ruleBox = new ComboBox { MinWidth = 220, Header = "规则" };
-        ruleBox.Items.Add(new ComboBoxItem { Content = "无禁手", Tag = 0 });
-        ruleBox.Items.Add(new ComboBoxItem { Content = "六不胜", Tag = 1 });
-        ruleBox.Items.Add(new ComboBoxItem { Content = "有禁手（连珠）", Tag = 2 });
+        ruleBox.Items.Add(new ComboBoxItem { Content = "自由规则（长连也算赢）", Tag = 0 });
+        ruleBox.Items.Add(new ComboBoxItem { Content = "标准规则（黑长连禁手）", Tag = 1 });
+        ruleBox.Items.Add(new ComboBoxItem { Content = "连珠规则（三三 / 四四 / 长连禁手）", Tag = 2 });
+        ruleBox.Items.Add(new ComboBoxItem { Content = "卡罗规则（六子以上不算赢）", Tag = 3 });
         ruleBox.SelectedIndex = (int)_game.Rule;
 
         var sideBox = new ComboBox { MinWidth = 220, Header = "你执" };
@@ -271,7 +272,8 @@ public sealed partial class MainWindow : Window
             PruneWrAfter(_game.Ply);
             if (_game.Over) { _game.Result = ""; _solveLines.Clear(); _balancePt = null; }
         }
-        if (_game.Rule == RuleKind.Renju && side == 1 && board.Forbidden(x, y).forbidden) { Flash("禁手点：" + board.Forbidden(x, y).why); return; }
+        if ((_game.Rule == RuleKind.Renju || _game.Rule == RuleKind.Standard) && side == 1 && board.Forbidden(x, y, _game.Rule).forbidden)
+        { Flash("禁手点：" + board.Forbidden(x, y, _game.Rule).why); return; }
         if (board.At(x, y) != 0) return;
 
         var err = _game.Apply(x, y);
@@ -525,6 +527,42 @@ public sealed partial class MainWindow : Window
         UpdateStatus();
         if (!_game.Over && !_busy && h != 0 && _game.Side != h && _game.Ply == _game.Moves.Count) _ = AiMoveAsync();
         if (!_game.Over && !_busy && h == 0) _ = AiMoveAsync();
+    }
+
+    private bool _ruleSyncing;
+
+    /// <summary>抽屉里换规则：四种规则都从空盘重开一局（规则只在开局时生效）。</summary>
+    private void RuleBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ruleSyncing || RuleBox.SelectedIndex < 0) return;
+        if ((int)_game.Rule == RuleBox.SelectedIndex) return;
+        _ = ApplyRuleAsync((RuleKind)RuleBox.SelectedIndex);
+    }
+
+    private async Task ApplyRuleAsync(RuleKind rule)
+    {
+        if (_busy) { Flash("AI 正在思考，稍后再换规则"); SyncRuleBox(); return; }
+        App.Log($"rule -> {rule}");
+        await _ana.StopAnalysisAsync();
+        _anaPosKey = "";
+        _wrByPly.Clear(); _wrVisits.Clear();
+        DrawWrChart();
+        _game.Reset(_game.Size, rule, _game.Human, _settings.PerMoveMs, _settings.TotalMs);
+        _game.BlackLeft = _game.WhiteLeft = _settings.TotalMs;
+        _blocked.Clear(); _solveLines.Clear(); _balancePt = null; _solveItems.Clear();
+        SolveText.Text = "尚未搜索";
+        _mode = 0; ModeButtons.SelectedIndex = 0;
+        RefreshAll();
+        await StartEngineAsync();
+        if (_game.Human != 1) await AiMoveAsync();
+    }
+
+    private void SyncRuleBox()
+    {
+        if (RuleBox == null) return;
+        _ruleSyncing = true;
+        RuleBox.SelectedIndex = (int)_game.Rule;
+        _ruleSyncing = false;
     }
 
     private void PerMoveBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1119,12 +1157,14 @@ public sealed partial class MainWindow : Window
     private void RefreshForbidden()
     {
         _forbidden.Clear();
-        if (_settings.ShowForb && _game.Rule == RuleKind.Renju && !_game.Over && _game.ViewCount % 2 == 0)
-            _forbidden = _game.ViewBoard().ForbiddenPoints(60);
+        if (_settings.ShowForb && (_game.Rule == RuleKind.Renju || _game.Rule == RuleKind.Standard)
+            && !_game.Over && _game.ViewCount % 2 == 0)
+            _forbidden = _game.ViewBoard().ForbiddenPoints(60, _game.Rule);
     }
 
     private void RefreshAll(bool withAnalysis = true)
     {
+        SyncRuleBox();
         RefreshForbidden();
         _syncing = true;
         _moveItems.Clear();
@@ -1169,7 +1209,13 @@ public sealed partial class MainWindow : Window
 
     private static string Time(long ms) => TimeSpan.FromMilliseconds(Math.Max(0, ms)).ToString(@"mm\:ss");
 
-    private static string RuleName(RuleKind r) => r switch { RuleKind.Standard => "六不胜", RuleKind.Renju => "有禁手", _ => "无禁手" };
+    public static string RuleName(RuleKind r) => r switch
+    {
+        RuleKind.Standard => "标准规则",
+        RuleKind.Renju => "连珠规则",
+        RuleKind.Caro => "卡罗规则",
+        _ => "自由规则",
+    };
 
     private void Flash(string msg)
     {

@@ -53,9 +53,9 @@ public class Game
         var b = BuildBoard(Moves.Count);
         if (b.At(x, y) != 0) return "这里已有棋子";
         int side = Side;
-        if (Rule == RuleKind.Renju && side == 1)
+        if ((Rule == RuleKind.Renju || Rule == RuleKind.Standard) && side == 1)
         {
-            var (f, why) = b.Forbidden(x, y);
+            var (f, why) = b.Forbidden(x, y, Rule);
             if (f) return "禁手：" + why;
         }
         Moves.Add(new MoveRec(x, y, side));

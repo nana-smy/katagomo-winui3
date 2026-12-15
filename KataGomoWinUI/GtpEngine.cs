@@ -77,6 +77,12 @@ public class GtpEngine
         _ => "FREESTYLE",
     };
 
+    /// <summary>卡罗规则引擎里没有专门的 basicRule，用自由规则 + “六子永不赢”实现。</summary>
+    private static IEnumerable<string> RuleOverrides(RuleKind r)
+    {
+        if (r == RuleKind.Caro) yield return "sixWinRule=SIXWINRULE_NEVER";
+    }
+
     public static string GtpPoint(int x, int y, int size) => x < 0 || y < 0 || x >= size || x >= Letters.Length ? "" : Letters[x].ToString() + (size - y);
 
     public static (int x, int y)? ParseGtpPoint(string s, int size)
@@ -113,7 +119,7 @@ public class GtpEngine
         string exe = Path.Combine(dir, "engine", size <= 15 ? "gom15x_opencl.exe" : "gom20x_opencl.exe");
         string cfg = Path.Combine(dir, "engine.cfg");
         string weight = Path.Combine(dir, "weights", "tworule_20x_b18.bin.gz");
-        string key = $"{exe}|{size}|{RuleName(rule)}|{Cfg.Threads}|{Cfg.CachePow}|{Cfg.Batch}|{Cfg.Style}|{Cfg.MaxVisits}";
+        string key = $"{exe}|{size}|{rule}|{Cfg.Threads}|{Cfg.CachePow}|{Cfg.Batch}|{Cfg.Style}|{Cfg.MaxVisits}";
 
         if (Running && _key == key) return;
         Stop();
@@ -126,6 +132,7 @@ public class GtpEngine
         }
 
         var over = new List<string> { "basicRule=" + RuleName(rule) };
+        over.AddRange(RuleOverrides(rule));
         if (Cfg.Threads > 0) over.Add($"numSearchThreads={Cfg.Threads}");
         if (Cfg.CachePow > 0) over.Add($"nnCacheSizePowerOfTwo={Cfg.CachePow}");
         if (Cfg.Batch > 0) over.Add($"nnMaxBatchSize={Cfg.Batch}");
@@ -196,7 +203,7 @@ public class GtpEngine
             LastError = name;
             return;
         }
-        SetNote("引擎就绪 · " + RuleName(rule) + " · " + Cfg.Threads + " 线程");
+        SetNote("引擎就绪 · " + RuleName(rule) + (rule == RuleKind.Caro ? "（卡罗）" : "") + " · " + Cfg.Threads + " 线程");
     }
 
     private async Task ReadStdoutAsync(Process proc)
