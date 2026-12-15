@@ -339,6 +339,14 @@ public sealed partial class MainWindow : Window
             App.Log($"[aimove] engine {_game.Moves.Count} stones, genmove {sw.ElapsedMilliseconds}ms '{rep}'");
             if (rep.StartsWith("?")) { Flash("引擎没有应答：" + rep); return; }
             var pt = GtpEngine.ParseGtpPoint(rep, _game.Size);
+            if (pt == null)
+            {
+                // 应答解析不出来时重来一手，别把整盘棋卡死在“等电脑落子”
+                App.Log($"[aimove] 解析失败 rep='{rep}'，重试一次");
+                rep = await _engine.GenMoveAsync(side, _settings.PerMoveMs / 1000.0);
+                pt = GtpEngine.ParseGtpPoint(rep, _game.Size);
+                App.Log($"[aimove] 重试应答 '{rep}'");
+            }
             if (pt == null) { Flash("引擎返回 " + rep); return; }
             int x = pt.Value.x, y = pt.Value.y;
             if (_blocked.Contains((x, y)))
@@ -691,7 +699,9 @@ public sealed partial class MainWindow : Window
                 double bwr = Math.Clamp(side == 1 ? e.Winrate : 1 - e.Winrate, 0, 1);
                 _wrByPly[ply] = bwr;
                 _wrVisits[ply] = e.Visits;
+                App.Log($"[probe] ply{ply} side{(side == 1 ? "b" : "w")} wr={e.Winrate:0.0000} black={bwr * 100:0.0}% visits={e.Visits}");
             }
+            else App.Log($"[probe] ply{ply} 没有取到估值 {(ge == null ? "null" : ge.Value.Winrate.ToString("0.0000"))}");
             await _ana.ClearClockAsync();
         }
         catch { }

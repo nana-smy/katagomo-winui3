@@ -98,6 +98,8 @@ public class GtpEngine
     public static (int x, int y)? ParseGtpPoint(string s, int size)
     {
         s = s.Trim().TrimStart('=').Trim();
+        // kata-genmove_analyze 的应答是 "play E6"（有时带前导 =），把动词剥掉再解析
+        if (s.StartsWith("play ", StringComparison.OrdinalIgnoreCase)) s = s[5..].Trim();
         if (s.Length == 0 || s.Equals("pass", StringComparison.OrdinalIgnoreCase) || s.Equals("resign", StringComparison.OrdinalIgnoreCase)) return null;
         int col = -1, i = 0;
         for (; i < s.Length; i++)
